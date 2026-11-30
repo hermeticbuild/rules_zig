@@ -19,6 +19,7 @@ ATTRS = {
     "integrity": attr.string(mandatory = False, doc = "The expected checksum of the downloaded artifact in Subresource Integrity format. Provide only one of `sha256` or `integrity`."),
     "zig_version": attr.string(mandatory = True, doc = "The Zig SDK version number."),
     "platform": attr.string(mandatory = True, doc = "The platform that the Zig SDK can execute on, e.g. `x86_64-linux` or `aarch64-macos`."),
+    "patches": attr.label_list(mandatory = False, doc = "Patch files to apply to the extracted Zig SDK, with `-p1` relative to the SDK root."),
 }
 
 ENV = [
@@ -114,6 +115,9 @@ zig_toolchain(
     download_args.update(**integrity)
 
     download = repository_ctx.download_and_extract(**download_args)
+
+    for patch in repository_ctx.attr.patches:
+        repository_ctx.patch(patch, strip = 1)
 
     integrity_override = {} if integrity else {"integrity": download.integrity}
 
