@@ -60,7 +60,11 @@ def _define_build_use_cc_common_link_test(mnemonics, use_cc_common_link):
     def _test_impl(ctx):
         env = analysistest.begin(ctx)
 
-        assert_find_actions_in_exact_order(env, mnemonics)
+        compile_action = assert_find_actions_in_exact_order(env, mnemonics)[0]
+        if use_cc_common_link:
+            assert_flag_set(env, "-lc", compile_action.argv)
+        else:
+            assert_flag_unset(env, "-lc", compile_action.argv)
 
         return analysistest.end(env)
 
