@@ -4,6 +4,7 @@ load("@bazel_skylib//lib:partial.bzl", "partial")
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
 load(
     "//zig/private/bzlmod:zig.bzl",
+    "handle_sdk_patches_tags",
     "handle_toolchain_tags",
     "merge_version_specs",
     "parse_zig_versions_json",
@@ -845,10 +846,54 @@ _zig_versions_test = unittest.make(
     _zig_versions_test_impl,
 )
 
+def _sdk_patches_tag(*, zig_version, patches):
+    return struct(
+        zig_version = zig_version,
+        patches = patches,
+    )
+
+def _sdk_patches_module(*sdk_patches):
+    return struct(tags = struct(sdk_patches = list(sdk_patches)))
+
+def _sdk_patches_test_impl(ctx):
+    env = unittest.begin(ctx)
+
+    asserts.equals(
+        env,
+        {},
+        handle_sdk_patches_tags([_sdk_patches_module()]),
+        "no tags apply no patches",
+    )
+
+    asserts.equals(
+        env,
+        {
+            "0.2.0": ["//:root.patch", "//:dep.patch"],
+            "0.1.0": ["//:old.patch"],
+        },
+        handle_sdk_patches_tags([
+            _sdk_patches_module(
+                _sdk_patches_tag(zig_version = "0.2.0", patches = ["//:root.patch"]),
+                _sdk_patches_tag(zig_version = "0.1.0", patches = ["//:old.patch"]),
+            ),
+            _sdk_patches_module(
+                _sdk_patches_tag(zig_version = "0.2.0", patches = ["//:dep.patch"]),
+            ),
+        ]),
+        "patches collect per version in module order",
+    )
+
+    return unittest.end(env)
+
+_sdk_patches_test = unittest.make(
+    _sdk_patches_test_impl,
+)
+
 def bzlmod_zig_test_suite(name):
     unittest.suite(
         name,
         partial.make(_zig_versions_test, size = "small"),
         partial.make(_merge_version_specs_test, size = "small"),
         partial.make(_parse_zig_index_test, size = "small"),
+        partial.make(_sdk_patches_test, size = "small"),
     )

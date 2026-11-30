@@ -113,6 +113,18 @@ zig_mirrors = tag_class(
     },
 )
 
+zig_sdk_patches = tag_class(
+    attrs = {
+        "zig_version": attr.string(doc = "The Zig SDK version to patch.", mandatory = True),
+        "patches": attr.label_list(doc = "Patch files to apply to the extracted Zig SDK, with `-p1` relative to the SDK root.", mandatory = True),
+    },
+    doc = """\
+Apply patches to the Zig SDK of the given version on every execution platform.
+
+Patches from all modules apply in module order.
+""",
+)
+
 TAG_CLASSES = {
     "toolchain": zig_toolchain,
     "extra_exec_compatible_with": zig_extra_exec_compatible_with,
@@ -120,7 +132,25 @@ TAG_CLASSES = {
     "extra_target_settings": zig_extra_target_settings,
     "index": zig_index,
     "mirrors": zig_mirrors,
+    "sdk_patches": zig_sdk_patches,
 }
+
+def handle_sdk_patches_tags(modules):
+    """Handle the zig module extension's sdk_patches tags.
+
+    Exposed as a standalone function for unit testing.
+
+    Args:
+      modules: sequence of module objects.
+
+    Returns:
+      dict from Zig version to the patches to apply to that SDK, in module order.
+    """
+    patches = {}
+    for mod in modules:
+        for tag in mod.tags.sdk_patches:
+            patches.setdefault(tag.zig_version, []).extend(tag.patches)
+    return patches
 
 def handle_toolchain_tags(modules, *, known_versions):
     """Handle the zig module extension's toolchain tags.
@@ -294,6 +324,7 @@ def _toolchain_extension(module_ctx):
             version_specs.append(parsed)
 
     known_versions = merge_version_specs(version_specs)
+    sdk_patches = handle_sdk_patches_tags(module_ctx.modules)
 
     (err, versions, toolchain_variants) = handle_toolchain_tags(module_ctx.modules, known_versions = known_versions.keys())
     if err != None:
@@ -320,6 +351,7 @@ def _toolchain_extension(module_ctx):
                 sha256 = known_versions[zig_version][platform].sha256,
                 zig_version = zig_version,
                 platform = platform,
+                patches = sdk_patches.get(zig_version, []),
             )
             for variant in toolchain_variants:
                 if variant.zig_version != zig_version:
