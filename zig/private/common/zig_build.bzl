@@ -504,6 +504,15 @@ def zig_build_impl(ctx, *, kind):
         strings = ctx.attr.zigopts,
     )
 
+    # Zig writes a PDB next to a Windows executable or DLL unless it strips debug info.
+    strip_flags = [flag for flag in settings.args + zigopts if flag in ("-fstrip", "-fno-strip")]
+    strips_debug_info = ctx.attr.strip_debug_symbols or (strip_flags[-1] == "-fstrip" if strip_flags else settings.mode == "release_small")
+    if kind != "zig_static_library" and zigtargetinfo.triple.os == "windows" and not use_cc_common_link and worker == None and not strips_debug_info:
+        pdb_output = ctx.actions.declare_file(paths.replace_extension(bin_output.basename, ".pdb"), sibling = bin_output)
+        compile_outputs.append(pdb_output)
+        direct_data.append(pdb_output)
+        output_groups["pdb"] = depset([pdb_output])
+
     zdeps = []
     cdeps = []
     dep_canonical_names = {}
