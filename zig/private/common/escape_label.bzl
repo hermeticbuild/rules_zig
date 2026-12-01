@@ -13,7 +13,14 @@ _PATH_ESCAPE_REPLACEMENTS = {
 
 # buildifier: disable=function-docstring
 def escape_label(*, label):
-    return cc_common.escape_label(label = label)
+    if hasattr(cc_common, "escape_label"):
+        return cc_common.escape_label(label = label)
+
+    # Bazel 8's bundled cc_common does not expose escape_label.
+    path = label.package + ":" + label.name
+    if label.repo_name:
+        path = label.repo_name + "@" + path
+    return escape_label_str(path)
 
 # buildifier: disable=function-docstring
 def escape_label_str(label_str):

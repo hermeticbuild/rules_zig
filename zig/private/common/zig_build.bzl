@@ -1,6 +1,7 @@
 """Common implementation of the zig_binary|library|test rules."""
 
 load("@bazel_skylib//lib:paths.bzl", "paths")
+load("@build_bazel_rules_android//:cc_common_link.bzl", legacy_cc_common_link = "cc_common_link")
 load("@rules_cc//cc:find_cc_toolchain.bzl", "use_cc_toolchain")
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("@rules_cc//cc/common:cc_helper.bzl", "cc_helper")
@@ -810,7 +811,11 @@ def zig_build_impl(ctx, *, kind):
 
         # The same PIC objects can be used for either C/C++ link mode.
         objects = depset(objects)
-        link_outputs = cc_common.link(
+
+        # escape_label was added with the rules_cc implementation of cc_common.
+        # Bazel 8's bundled implementation still needs the allowlist wrapper.
+        link = cc_common.link if hasattr(cc_common, "escape_label") else legacy_cc_common_link
+        link_outputs = link(
             actions = ctx.actions,
             feature_configuration = feature_configuration,
             cc_toolchain = cc_toolchain,

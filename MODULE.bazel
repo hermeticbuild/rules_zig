@@ -126,3 +126,9 @@ use_repo(
 # rules_bazel_integration_test/tools/update_deleted_packages.sh when invoked
 # through the rules_multirun target //util:update.
 bazel_dep(name = "cgrindel_bazel_starlib", version = "0.30.0", dev_dependency = True)
+
+# Bazel 8's bundled cc_common has its own private API allowlist.
+# Bazel 9 uses the rules_cc allowlist and calls cc_common.link directly.
+cc_common_link = use_repo_rule("//zig/private/bzlmod:cc_common_link.bzl", "cc_common_link")
+
+cc_common_link(name = "build_bazel_rules_android")

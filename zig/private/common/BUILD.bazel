@@ -43,6 +43,7 @@ bzl_library(
         "//zig/private/providers:zig_settings_info",
         "//zig/private/providers:zig_target_info",
         "//zig/private/providers:zig_toolchain_info",
+        "@build_bazel_rules_android//:cc_common_link.bzl",
         "@rules_cc//cc:find_cc_toolchain_bzl",
         "@rules_cc//cc/common",
         "@rules_cc//cc/private/rules_impl:objc_common",  # keep
