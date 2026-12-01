@@ -12,7 +12,7 @@ load(
     "bazel_builtin_module",
     BAZEL_BUILTIN_ATTRS = "ATTRS",
 )
-load("//zig/private/common:cdeps.bzl", "zig_cdeps_libc_flags", "zig_cdeps_linker_inputs")
+load("//zig/private/common:cdeps.bzl", "zig_cdeps_libc_flags", "zig_cdeps_libcxx_flags", "zig_cdeps_linker_inputs")
 load("//zig/private/common:csrcs.bzl", "zig_csrcs")
 load("//zig/private/common:data.bzl", "zig_collect_data", "zig_create_runfiles")
 load("//zig/private/common:escape_label.bzl", "escape_label")
@@ -570,6 +570,10 @@ def zig_build_impl(ctx, *, kind):
     if output_kind == "shared_library":
         args.add("-dynamic")
 
+    if use_cc_common_link:
+        # Compile for the C runtime that supplies process startup.
+        args.add("-lc")
+
     # The C/C++ link gets compiler-rt from a separate object when enabled.
     if use_cc_common_link or ctx.attr.compiler_runtime == "exclude":
         args.add("-fno-compiler-rt")
@@ -636,7 +640,8 @@ def zig_build_impl(ctx, *, kind):
     if root_module.cc_info:
         args.add_all(
             root_module.cc_info.linking_context.linker_inputs,
-            map_each = zig_cdeps_libc_flags,
+            # The C++ link route already adds -lc, so only forward an explicit libc++ request.
+            map_each = zig_cdeps_libcxx_flags if use_cc_common_link else zig_cdeps_libc_flags,
             uniquify = True,
         )
 
@@ -771,9 +776,10 @@ def zig_build_impl(ctx, *, kind):
                 zigtargetinfo = zigtargetinfo,
                 args = runtime_args,
             )
+            runtime_args.add("-lc")
             runtime_args.add_all(
                 root_module.cc_info.linking_context.linker_inputs,
-                map_each = zig_cdeps_libc_flags,
+                map_each = zig_cdeps_libcxx_flags,
                 uniquify = True,
             )
             runtime_args.add_all([

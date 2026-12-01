@@ -2,9 +2,11 @@
 
 load("@bazel_skylib//lib:paths.bzl", "paths")
 
+_LIBCXX = Label("//zig/lib:libc++")
+
 _LIBC_HELPERS = (
     Label("//zig/lib:libc"),
-    Label("//zig/lib:libc++"),
+    _LIBCXX,
 )
 
 def zig_cdeps_libc_flags(linker_input):
@@ -17,6 +19,12 @@ def zig_cdeps_libc_flags(linker_input):
         List of Zig compiler flags or None for other linker inputs.
     """
     if linker_input.owner in _LIBC_HELPERS:
+        return linker_input.user_link_flags
+    return None
+
+def zig_cdeps_libcxx_flags(linker_input):
+    """Returns the compile flags from an explicit Zig libc++ dependency."""
+    if linker_input.owner == _LIBCXX:
         return linker_input.user_link_flags
     return None
 
