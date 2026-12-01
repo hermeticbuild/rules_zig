@@ -160,7 +160,7 @@ downstream C/C++ links. Enable the feature on each compilation that should
 participate and on the final link. Keep bitcode archives on links with a
 compatible LLVM toolchain.
 
-This path currently supports Zig 0.17.1 targeting x86-64 Linux with a matching
+This path currently supports Bazel 9 and Zig 0.17.1 targeting x86-64 Linux with a matching
 Clang toolchain. rules_cc 0.2.29 includes the `rules_zig` ThinLTO
 [allowlist entry](https://github.com/bazelbuild/rules_cc/commit/72090051be39b2629cf21a14d51d35bd08da8653).
 Incremental compilation and auxiliary assembly and LLVM outputs are unsupported
