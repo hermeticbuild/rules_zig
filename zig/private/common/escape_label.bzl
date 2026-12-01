@@ -1,7 +1,8 @@
 """Utility function for escaping Bazel labels into valid path components."""
 
-# Taken from https://github.com/bazelbuild/rules_cc/blob/109e43da9b210aa1806ac27bb640d2233c9703ce/cc/private/cc_common.bzl#L681-L701
+load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 
+# Match cc_common.escape_label for translate-c names that are not Bazel labels.
 _PATH_ESCAPE_REPLACEMENTS = {
     "_": "_U",
     "/": "_S",
@@ -12,10 +13,7 @@ _PATH_ESCAPE_REPLACEMENTS = {
 
 # buildifier: disable=function-docstring
 def escape_label(*, label):
-    path = label.package + ":" + label.name
-    if label.repo_name:
-        path = label.repo_name + "@" + path
-    return escape_label_str(path)
+    return cc_common.escape_label(label = label)
 
 # buildifier: disable=function-docstring
 def escape_label_str(label_str):
