@@ -153,5 +153,4 @@ zig_library = rule(
     _zig_library_impl,
     attrs = ATTRS,
     doc = DOC,
-    toolchains = ["//zig:toolchain_type"],
 )
