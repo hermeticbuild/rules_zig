@@ -559,7 +559,6 @@ def zig_build_impl(ctx, *, kind):
         zig_thin_lto_validate(
             ctx,
             zigtoolchaininfo = zigtoolchaininfo,
-            target = zigtargetinfo,
             settings = settings,
             root_module = root_module,
         )
