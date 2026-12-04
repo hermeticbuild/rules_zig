@@ -803,7 +803,6 @@ def zig_build_impl(ctx, *, kind):
                 raw = compile_bin_output,
                 cc_toolchain = cc_toolchain,
                 feature_configuration = feature_configuration,
-                target = zigtargetinfo,
                 mode = settings.mode,
             )
             compilation_kwargs["lto_compilation_context"] = lto_context
