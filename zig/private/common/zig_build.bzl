@@ -566,8 +566,6 @@ def zig_build_impl(ctx, *, kind):
 
     # Assemble and register the primary Zig compilation.
     if build_object:
-        if use_cc_common_link and kind == "zig_static_library":
-            fail("Internal error: zig_static_library cannot use cc_common.link.")
         command, output_kind, mnemonic = {
             "zig_binary": ("build-obj", "object", "ZigBuildObj"),
             "zig_test": ("test-obj", "object", "ZigBuildTest"),
