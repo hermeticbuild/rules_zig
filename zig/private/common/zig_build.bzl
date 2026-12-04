@@ -169,12 +169,12 @@ COMMON_EMIT_ATTRS = {
         default = False,
     ),
     "emit_llvm_ir": attr.bool(
-        doc = "Emit the LLVM IR in the `llvm_ir` output group.",
+        doc = "Emit the LLVM IR in the `llvm_ir` output group. Under ThinLTO, this is raw output before Clang optimization.",
         mandatory = False,
         default = False,
     ),
     "emit_llvm_bc": attr.bool(
-        doc = "Emit the LLVM bytecode in the `llvm_bc` output group.",
+        doc = "Emit the LLVM bytecode in the `llvm_bc` output group. Under ThinLTO, this is raw output before Clang optimization.",
         mandatory = False,
         default = False,
     ),
@@ -494,15 +494,18 @@ def zig_build_impl(ctx, *, kind):
         auxiliary_emissions.append(struct(
             kind = "llvm_ir",
             file = ctx.actions.declare_file(ctx.label.name + ".ll"),
-            flag = "-femit-llvm-ir=%s",
+            flag = "--verbose-llvm-ir=%s" if thin_lto else "-femit-llvm-ir=%s",
         ))
 
     if ctx.attr.emit_llvm_bc:
-        auxiliary_emissions.append(struct(
-            kind = "llvm_bc",
-            file = ctx.actions.declare_file(ctx.label.name + ".bc"),
-            flag = "-femit-llvm-bc=%s",
-        ))
+        if thin_lto:
+            output_groups["llvm_bc"] = depset([compile_bin_output])
+        else:
+            auxiliary_emissions.append(struct(
+                kind = "llvm_bc",
+                file = ctx.actions.declare_file(ctx.label.name + ".bc"),
+                flag = "-femit-llvm-bc=%s",
+            ))
 
     for emission in auxiliary_emissions:
         output_groups[emission.kind] = depset([emission.file])
