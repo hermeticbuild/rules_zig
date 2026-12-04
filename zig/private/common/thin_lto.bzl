@@ -43,6 +43,10 @@ def zig_thin_lto_validate(ctx, *, zigtoolchaininfo, target, settings, root_modul
 def zig_thin_lto_prepare(ctx, *, raw, cc_toolchain, feature_configuration, mode):
     """Prepare raw bitcode for rules_cc's indexing and backend actions.
 
+    Zig's raw bitcode has no ThinLTO summaries. Clang runs the prelink
+    optimization pipeline and emits full bitcode with summaries, plus
+    matching minimized bitcode when requested.
+
     Args:
         ctx: Zig rule context.
         raw: Frontend bitcode emitted by Zig.
@@ -79,10 +83,6 @@ def zig_thin_lto_prepare(ctx, *, raw, cc_toolchain, feature_configuration, mode)
         action_name = action,
         variables = variables,
     )
-    lto_flags = [flag for flag in command_line if flag == "-fno-lto" or flag == "-flto" or flag.startswith("-flto=")]
-    if not lto_flags or lto_flags[-1] != "-flto=thin":
-        fail("The C/C++ toolchain's compile action must enable -flto=thin to prepare Zig bitcode.")
-
     args = ctx.actions.args()
     args.add_all(command_line)
     args.add("-Wno-override-module")
