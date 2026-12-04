@@ -56,8 +56,8 @@ zig_binary(
 | <a id="zig_binary-copts"></a>copts |  C compiler flags required to build the C sources of the target. Subject to location expansion.   | List of strings | optional |  `[]`  |
 | <a id="zig_binary-csrcs"></a>csrcs |  C source files required to build the target.   | <a href="https://bazel.build/concepts/labels">List of labels</a> | optional |  `[]`  |
 | <a id="zig_binary-emit_asm"></a>emit_asm |  Emit the assembly in the `asm` output group.   | Boolean | optional |  `False`  |
-| <a id="zig_binary-emit_llvm_bc"></a>emit_llvm_bc |  Emit the LLVM bytecode in the `llvm_bc` output group.   | Boolean | optional |  `False`  |
-| <a id="zig_binary-emit_llvm_ir"></a>emit_llvm_ir |  Emit the LLVM IR in the `llvm_ir` output group.   | Boolean | optional |  `False`  |
+| <a id="zig_binary-emit_llvm_bc"></a>emit_llvm_bc |  Emit the LLVM bytecode in the `llvm_bc` output group. Under ThinLTO, this is raw output before Clang optimization.   | Boolean | optional |  `False`  |
+| <a id="zig_binary-emit_llvm_ir"></a>emit_llvm_ir |  Emit the LLVM IR in the `llvm_ir` output group. Under ThinLTO, this is raw output before Clang optimization.   | Boolean | optional |  `False`  |
 | <a id="zig_binary-env"></a>env |  Additional environment variables to set when executed by `bazel run`. Subject to location expansion. NOTE: The environment variables are not set when you run the target outside of Bazel (for example, by manually executing the binary in bazel-bin/).   | <a href="https://bazel.build/rules/lib/core/dict">Dictionary: String -> String</a> | optional |  `{}`  |
 | <a id="zig_binary-extra_docs"></a>extra_docs |  Other files required to generate documentation, e.g. guides referenced using `//!zig-autodoc-guide:`.   | <a href="https://bazel.build/concepts/labels">List of labels</a> | optional |  `[]`  |
 | <a id="zig_binary-extra_srcs"></a>extra_srcs |  Other files required to build the target, e.g. files embedded using `@embedFile`.   | <a href="https://bazel.build/concepts/labels">List of labels</a> | optional |  `[]`  |
@@ -446,8 +446,8 @@ zig_shared_library(
 | <a id="zig_shared_library-copts"></a>copts |  C compiler flags required to build the C sources of the target. Subject to location expansion.   | List of strings | optional |  `[]`  |
 | <a id="zig_shared_library-csrcs"></a>csrcs |  C source files required to build the target.   | <a href="https://bazel.build/concepts/labels">List of labels</a> | optional |  `[]`  |
 | <a id="zig_shared_library-emit_asm"></a>emit_asm |  Emit the assembly in the `asm` output group.   | Boolean | optional |  `False`  |
-| <a id="zig_shared_library-emit_llvm_bc"></a>emit_llvm_bc |  Emit the LLVM bytecode in the `llvm_bc` output group.   | Boolean | optional |  `False`  |
-| <a id="zig_shared_library-emit_llvm_ir"></a>emit_llvm_ir |  Emit the LLVM IR in the `llvm_ir` output group.   | Boolean | optional |  `False`  |
+| <a id="zig_shared_library-emit_llvm_bc"></a>emit_llvm_bc |  Emit the LLVM bytecode in the `llvm_bc` output group. Under ThinLTO, this is raw output before Clang optimization.   | Boolean | optional |  `False`  |
+| <a id="zig_shared_library-emit_llvm_ir"></a>emit_llvm_ir |  Emit the LLVM IR in the `llvm_ir` output group. Under ThinLTO, this is raw output before Clang optimization.   | Boolean | optional |  `False`  |
 | <a id="zig_shared_library-extra_docs"></a>extra_docs |  Other files required to generate documentation, e.g. guides referenced using `//!zig-autodoc-guide:`.   | <a href="https://bazel.build/concepts/labels">List of labels</a> | optional |  `[]`  |
 | <a id="zig_shared_library-extra_srcs"></a>extra_srcs |  Other files required to build the target, e.g. files embedded using `@embedFile`.   | <a href="https://bazel.build/concepts/labels">List of labels</a> | optional |  `[]`  |
 | <a id="zig_shared_library-import_names"></a>import_names |  Override the import name under which a dependency is imported.<br><br>Maps a dependency in `deps` to the name used to `@import` it from this target's sources. By default a Zig module dependency is imported under its own `import_name` or its target name.   | <a href="https://bazel.build/rules/lib/core/dict">Dictionary: Label -> String</a> | optional |  `{}`  |
@@ -519,8 +519,8 @@ zig_static_library(
 | <a id="zig_static_library-csrcs"></a>csrcs |  C source files required to build the target.   | <a href="https://bazel.build/concepts/labels">List of labels</a> | optional |  `[]`  |
 | <a id="zig_static_library-emit_asm"></a>emit_asm |  Emit the assembly in the `asm` output group.   | Boolean | optional |  `False`  |
 | <a id="zig_static_library-emit_bin"></a>emit_bin |  Emit the binary.   | Boolean | optional |  `True`  |
-| <a id="zig_static_library-emit_llvm_bc"></a>emit_llvm_bc |  Emit the LLVM bytecode in the `llvm_bc` output group.   | Boolean | optional |  `False`  |
-| <a id="zig_static_library-emit_llvm_ir"></a>emit_llvm_ir |  Emit the LLVM IR in the `llvm_ir` output group.   | Boolean | optional |  `False`  |
+| <a id="zig_static_library-emit_llvm_bc"></a>emit_llvm_bc |  Emit the LLVM bytecode in the `llvm_bc` output group. Under ThinLTO, this is raw output before Clang optimization.   | Boolean | optional |  `False`  |
+| <a id="zig_static_library-emit_llvm_ir"></a>emit_llvm_ir |  Emit the LLVM IR in the `llvm_ir` output group. Under ThinLTO, this is raw output before Clang optimization.   | Boolean | optional |  `False`  |
 | <a id="zig_static_library-extra_docs"></a>extra_docs |  Other files required to generate documentation, e.g. guides referenced using `//!zig-autodoc-guide:`.   | <a href="https://bazel.build/concepts/labels">List of labels</a> | optional |  `[]`  |
 | <a id="zig_static_library-extra_srcs"></a>extra_srcs |  Other files required to build the target, e.g. files embedded using `@embedFile`.   | <a href="https://bazel.build/concepts/labels">List of labels</a> | optional |  `[]`  |
 | <a id="zig_static_library-import_names"></a>import_names |  Override the import name under which a dependency is imported.<br><br>Maps a dependency in `deps` to the name used to `@import` it from this target's sources. By default a Zig module dependency is imported under its own `import_name` or its target name.   | <a href="https://bazel.build/rules/lib/core/dict">Dictionary: Label -> String</a> | optional |  `{}`  |
@@ -580,8 +580,8 @@ zig_test(
 | <a id="zig_test-copts"></a>copts |  C compiler flags required to build the C sources of the target. Subject to location expansion.   | List of strings | optional |  `[]`  |
 | <a id="zig_test-csrcs"></a>csrcs |  C source files required to build the target.   | <a href="https://bazel.build/concepts/labels">List of labels</a> | optional |  `[]`  |
 | <a id="zig_test-emit_asm"></a>emit_asm |  Emit the assembly in the `asm` output group.   | Boolean | optional |  `False`  |
-| <a id="zig_test-emit_llvm_bc"></a>emit_llvm_bc |  Emit the LLVM bytecode in the `llvm_bc` output group.   | Boolean | optional |  `False`  |
-| <a id="zig_test-emit_llvm_ir"></a>emit_llvm_ir |  Emit the LLVM IR in the `llvm_ir` output group.   | Boolean | optional |  `False`  |
+| <a id="zig_test-emit_llvm_bc"></a>emit_llvm_bc |  Emit the LLVM bytecode in the `llvm_bc` output group. Under ThinLTO, this is raw output before Clang optimization.   | Boolean | optional |  `False`  |
+| <a id="zig_test-emit_llvm_ir"></a>emit_llvm_ir |  Emit the LLVM IR in the `llvm_ir` output group. Under ThinLTO, this is raw output before Clang optimization.   | Boolean | optional |  `False`  |
 | <a id="zig_test-env"></a>env |  Additional environment variables to set when executed by `bazel run` or `bazel test`. Subject to location expansion.   | <a href="https://bazel.build/rules/lib/core/dict">Dictionary: String -> String</a> | optional |  `{}`  |
 | <a id="zig_test-env_inherit"></a>env_inherit |  Environment variables to inherit from external environment when executed by `bazel test`.   | List of strings | optional |  `[]`  |
 | <a id="zig_test-extra_docs"></a>extra_docs |  Other files required to generate documentation, e.g. guides referenced using `//!zig-autodoc-guide:`.   | <a href="https://bazel.build/concepts/labels">List of labels</a> | optional |  `[]`  |

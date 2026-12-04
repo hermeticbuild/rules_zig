@@ -24,8 +24,8 @@ def zig_thin_lto_validate(ctx, *, zigtoolchaininfo, settings, root_module):
         fail("ThinLTO currently requires Zig 0.17.1.")
     if ctx.attr.csrcs or ctx.attr.copts:
         fail("ThinLTO requires C sources in cc_library dependencies rather than csrcs/copts.")
-    if ctx.file.linker_script or ctx.attr.emit_asm or ctx.attr.emit_llvm_ir or ctx.attr.emit_llvm_bc:
-        fail("ThinLTO does not support linker_script or auxiliary assembly/LLVM outputs.")
+    if ctx.file.linker_script or ctx.attr.emit_asm:
+        fail("ThinLTO does not support linker_script or auxiliary assembly output.")
 
     # These flags would change the raw output, optimization, or target that
     # the preparation action expects. The first settings arguments set -O.
