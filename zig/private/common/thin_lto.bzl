@@ -24,8 +24,8 @@ def zig_thin_lto_validate(ctx, *, zigtoolchaininfo, target, settings, root_modul
     if zigtoolchaininfo.zig_version != "0.17.1":
         fail("ThinLTO currently requires Zig 0.17.1.")
     abi = (target.triple.abi or "").split(".")[0]
-    if target.triple.arch != "x86_64" or target.triple.os != "linux" or abi not in ("gnu", "musl"):
-        fail("ThinLTO currently supports x86_64 Linux with the GNU or musl ABI, got '{}'.".format(target.target))
+    if target.triple.os not in ("linux", "macos") or (target.triple.os == "linux" and abi not in ("gnu", "musl")):
+        fail("ThinLTO currently supports Linux with the GNU or musl ABI and macOS, got '{}'.".format(target.target))
     if ctx.attr.csrcs or ctx.attr.copts:
         fail("ThinLTO requires C sources in cc_library dependencies rather than csrcs/copts.")
     if ctx.file.linker_script or ctx.attr.emit_asm or ctx.attr.emit_llvm_ir or ctx.attr.emit_llvm_bc:
