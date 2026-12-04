@@ -162,6 +162,9 @@ compatible LLVM toolchain.
 
 This path currently requires Bazel 9, rules_cc 0.2.29 or newer, and Zig 0.17.1
 targeting x86-64 Linux with a matching Clang toolchain.
+Configure Zig and C/C++ toolchains for compatible target architectures and ABIs;
+rules_zig does not check target alignment by parsing the compiler arguments.
+Clang may select its target implicitly through the configured toolchain.
 Incremental compilation and auxiliary assembly and LLVM outputs are unsupported
 in this mode. Build C sources in `cc_library` dependencies.
 

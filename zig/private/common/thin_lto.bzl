@@ -40,32 +40,7 @@ def zig_thin_lto_validate(ctx, *, zigtoolchaininfo, target, settings, root_modul
         if option in ("-fno-llvm", "-flibllvm", "-flld", "-fno-PIC", "-target", "-mcpu") or option.startswith(("-ofmt=", "-flto", "-femit-", "-fno-emit-", "-mcpu=", "-O", "--verbose-llvm-bc")):
             fail("ThinLTO cannot be combined with Zig option '{}'.".format(option))
 
-def _check_target(target, command_line):
-    # Clang can retarget an LLVM module. Require an explicit compatible triple
-    # before allowing equivalent spellings to override the module triple.
-    cc_target = None
-    next_target = False
-    for arg in command_line:
-        if next_target:
-            cc_target = arg
-            next_target = False
-        elif arg in ("-target", "--target"):
-            next_target = True
-        elif arg.startswith(("--target=", "-target=")):
-            cc_target = arg.split("=", 1)[1]
-        elif arg in ("-m32", "-mx32", "-arch", "-triple") or arg.startswith("-mabi="):
-            fail("ThinLTO does not support target override '{}'.".format(arg))
-
-    if not cc_target or next_target:
-        fail("ThinLTO requires an explicit -target/--target from the C/C++ toolchain.")
-    parts = cc_target.split("-")
-    expected = [target.triple.arch, target.triple.os, target.triple.abi.split(".")[0]]
-    if len(parts) == 4:
-        parts = parts[:1] + parts[2:]
-    if parts != expected:
-        fail("ThinLTO target mismatch: Zig '{}', Clang '{}'.".format(target.target, cc_target))
-
-def zig_thin_lto_prepare(ctx, *, raw, cc_toolchain, feature_configuration, target, mode):
+def zig_thin_lto_prepare(ctx, *, raw, cc_toolchain, feature_configuration, mode):
     """Prepare raw bitcode for rules_cc's indexing and backend actions.
 
     Args:
@@ -73,7 +48,6 @@ def zig_thin_lto_prepare(ctx, *, raw, cc_toolchain, feature_configuration, targe
         raw: Frontend bitcode emitted by Zig.
         cc_toolchain: Resolved C/C++ toolchain for the cpp_link execution group.
         feature_configuration: C/C++ features active for this target.
-        target: Resolved Zig target toolchain.
         mode: Active Zig optimization mode.
 
     Returns:
@@ -105,7 +79,6 @@ def zig_thin_lto_prepare(ctx, *, raw, cc_toolchain, feature_configuration, targe
         action_name = action,
         variables = variables,
     )
-    _check_target(target, command_line)
     lto_flags = [flag for flag in command_line if flag == "-fno-lto" or flag == "-flto" or flag.startswith("-flto=")]
     if not lto_flags or lto_flags[-1] != "-flto=thin":
         fail("The C/C++ toolchain's compile action must enable -flto=thin to prepare Zig bitcode.")
