@@ -37,7 +37,7 @@ def zig_thin_lto_validate(ctx, *, zigtoolchaininfo, target, settings, root_modul
     for module in [root_module.module_context] + root_module.transitive_module_contexts.to_list():
         options.extend(module.zigopts)
     for option in options:
-        if option in ("-fno-llvm", "-flibllvm", "-flld", "-fno-PIC", "-target", "-mcpu") or option.startswith(("-ofmt=", "-flto", "-femit-", "-fno-emit-", "-mcpu=", "-O", "--verbose-llvm-bc")):
+        if option in ("-fno-llvm", "-flibllvm", "-flld", "-fno-PIC", "-target") or option.startswith(("-ofmt=", "-flto", "-femit-", "-fno-emit-", "-O", "--verbose-llvm-bc")):
             fail("ThinLTO cannot be combined with Zig option '{}'.".format(option))
 
 def zig_thin_lto_prepare(ctx, *, raw, cc_toolchain, feature_configuration, mode):
