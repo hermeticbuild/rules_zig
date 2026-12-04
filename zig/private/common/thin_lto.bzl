@@ -36,7 +36,7 @@ def zig_thin_lto_validate(ctx, *, zigtoolchaininfo, settings, root_module):
         if option in ("-fno-llvm", "-flibllvm", "-flld", "-fno-PIC", "-target") or option.startswith(("-ofmt=", "-flto", "-femit-", "-fno-emit-", "-O", "--verbose-llvm-bc")):
             fail("ThinLTO cannot be combined with Zig option '{}'.".format(option))
 
-def zig_thin_lto_prepare(ctx, *, raw, cc_toolchain, feature_configuration, mode):
+def zig_thin_lto_prelink(ctx, *, raw, cc_toolchain, feature_configuration, mode):
     """Prepare raw bitcode for rules_cc's indexing and backend actions.
 
     Zig's raw bitcode has no ThinLTO summaries. Clang runs the prelink

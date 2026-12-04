@@ -32,7 +32,7 @@ load(
 load("//zig/private/common:linker_script.bzl", "zig_linker_script")
 load("//zig/private/common:location_expansion.bzl", "location_expansion")
 load("//zig/private/common:semver.bzl", "semver")
-load("//zig/private/common:thin_lto.bzl", "zig_thin_lto_prepare", "zig_thin_lto_validate")
+load("//zig/private/common:thin_lto.bzl", "zig_thin_lto_prelink", "zig_thin_lto_validate")
 load("//zig/private/common:translate_c.bzl", "zig_translate_c")
 load("//zig/private/common:zig_cache.bzl", "zig_cache_output")
 load("//zig/private/common:zig_lib_dir.bzl", "zig_lib_dir")
@@ -169,12 +169,12 @@ COMMON_EMIT_ATTRS = {
         default = False,
     ),
     "emit_llvm_ir": attr.bool(
-        doc = "Emit the LLVM IR in the `llvm_ir` output group. Under ThinLTO, this is raw output before Clang optimization.",
+        doc = "Emit the LLVM IR in the `llvm_ir` output group.",
         mandatory = False,
         default = False,
     ),
     "emit_llvm_bc": attr.bool(
-        doc = "Emit the LLVM bytecode in the `llvm_bc` output group. Under ThinLTO, this is raw output before Clang optimization.",
+        doc = "Emit the LLVM bytecode in the `llvm_bc` output group.",
         mandatory = False,
         default = False,
     ),
@@ -800,7 +800,7 @@ def zig_build_impl(ctx, *, kind):
         object_file = compile_bin_output
         compilation_kwargs = {}
         if thin_lto:
-            object_file, lto_context = zig_thin_lto_prepare(
+            object_file, lto_context = zig_thin_lto_prelink(
                 ctx,
                 raw = compile_bin_output,
                 cc_toolchain = cc_toolchain,
