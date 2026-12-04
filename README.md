@@ -165,9 +165,7 @@ ThinLTO bitcode and, when requested, matching minimized indexing bitcode.
 
 This path currently requires Bazel 9, rules_cc 0.2.29 or newer, and Zig 0.17.1
 with a matching Clang toolchain.
-Configure Zig and C/C++ toolchains for compatible target architectures and ABIs;
-rules_zig does not check target alignment by parsing the compiler arguments.
-Clang may select its target implicitly through the configured toolchain.
+Configure Zig and C/C++ toolchains for compatible target architectures and ABIs.
 LLVM IR and bitcode output groups expose raw Zig output before Clang optimization.
 Incremental compilation and auxiliary assembly outputs are unsupported in this
 mode. Build C sources in `cc_library` dependencies.
