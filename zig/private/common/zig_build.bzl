@@ -825,12 +825,11 @@ def zig_build_impl(ctx, *, kind):
                 zigtargetinfo = zigtargetinfo,
                 args = runtime_args,
             )
+
+            # -lc sets builtin.link_libc, affecting runtime/panic code and
+            # platform-specific exports even with an empty root. Match the
+            # current C/C++ link path, which already includes libc.
             runtime_args.add("-lc")
-            runtime_args.add_all(
-                root_module.cc_info.linking_context.linker_inputs,
-                map_each = zig_cdeps_libcxx_flags,
-                uniquify = True,
-            )
             runtime_args.add_all([
                 "-fPIC",
                 "-fcompiler-rt",
