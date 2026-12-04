@@ -842,6 +842,7 @@ def zig_build_impl(ctx, *, kind):
             )
             runtime_args.add_all([
                 "-fPIC",
+                "-fno-lto",
                 "-fcompiler-rt",
                 "-OReleaseSmall" if runtime_release_small else "-OReleaseFast",
                 "-fno-stack-protector",

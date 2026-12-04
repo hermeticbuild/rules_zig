@@ -8,6 +8,7 @@ load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 load("//zig/private/providers:zig_settings_info.bzl", "ZigSettingsInfo")
 load(
     ":util.bzl",
+    "assert_find_action",
     "assert_find_unique_surrounded_arguments",
     "assert_flag_set",
     "assert_flag_unset",
@@ -681,7 +682,32 @@ def _test_use_cc_common_link_simple_binary(name):
         target_under_test = "//zig/tests/simple-binary:binary",
         size = "small",
     )
-    return [":" + name]
+    _use_cc_common_link_full_lto_test(
+        name = name + "_full_lto",
+        target_under_test = "//zig/tests/simple-binary:binary",
+        size = "small",
+    )
+    return [":" + name, ":" + name + "_full_lto"]
+
+def _use_cc_common_link_full_lto_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    compile = assert_find_action(env, "ZigBuildObj")
+    runtime = assert_find_action(env, "ZigCompilerRuntime")
+    if compile and runtime:
+        for action, expected in [(compile, "-flto"), (runtime, "-fno-lto")]:
+            lto_flags = [arg for arg in action.argv if arg in ("-flto", "-fno-lto")]
+            asserts.equals(env, expected, lto_flags[-1] if lto_flags else None, action.mnemonic)
+    asserts.false(env, any([action.mnemonic == "ZigThinLTOPrepare" for action in analysistest.target_actions(env)]))
+    return analysistest.end(env)
+
+_use_cc_common_link_full_lto_test = analysistest.make(
+    _use_cc_common_link_full_lto_test_impl,
+    config_settings = {
+        _SETTINGS_USE_CC_COMMON_LINK: True,
+        canonical_label("@//zig/settings:zigopt"): ["-flto"],
+        "//command_line_option:features": ["-thin_lto"],
+    },
+)
 
 def rules_test_suite(name):
     """Generate test suite and test targets for common rule analysis tests.
