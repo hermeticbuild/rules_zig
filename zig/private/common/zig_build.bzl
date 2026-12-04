@@ -830,10 +830,17 @@ def zig_build_impl(ctx, *, kind):
             # platform-specific exports even with an empty root. Match the
             # current C/C++ link path, which already includes libc.
             runtime_args.add("-lc")
+
+            # Match Zig's target-aware default compiler-rt optimization mode.
+            runtime_release_small = settings.mode == "release_small" or (
+                settings.mode in ("debug", "release_safe") and
+                zigtargetinfo.triple.arch in ("wasm32", "wasm64") and
+                zigtargetinfo.triple.os == "freestanding"
+            )
             runtime_args.add_all([
                 "-fPIC",
                 "-fcompiler-rt",
-                "-OReleaseFast",
+                "-OReleaseSmall" if runtime_release_small else "-OReleaseFast",
                 "-fno-stack-protector",
             ])
             runtime_args.add(compiler_rt, format = "-femit-bin=%s")
