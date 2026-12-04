@@ -164,7 +164,7 @@ The C/C++ toolchain's `thin_lto` feature must make its compile action emit
 ThinLTO bitcode and, when requested, matching minimized indexing bitcode.
 
 This path currently requires Bazel 9, rules_cc 0.2.29 or newer, and Zig 0.17.1
-targeting Linux (GNU or musl) or macOS with a matching Clang toolchain.
+with a matching Clang toolchain.
 Configure Zig and C/C++ toolchains for compatible target architectures and ABIs;
 rules_zig does not check target alignment by parsing the compiler arguments.
 Clang may select its target implicitly through the configured toolchain.
