@@ -168,8 +168,9 @@ with a matching Clang toolchain.
 Configure Zig and C/C++ toolchains for compatible target architectures and ABIs;
 rules_zig does not check target alignment by parsing the compiler arguments.
 Clang may select its target implicitly through the configured toolchain.
-Incremental compilation and auxiliary assembly and LLVM outputs are unsupported
-in this mode. Build C sources in `cc_library` dependencies.
+LLVM IR and bitcode output groups expose raw Zig output before Clang optimization.
+Incremental compilation and auxiliary assembly outputs are unsupported in this
+mode. Build C sources in `cc_library` dependencies.
 
 ## Usage Examples
 
