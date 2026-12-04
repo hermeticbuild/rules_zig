@@ -812,6 +812,8 @@ def zig_build_impl(ctx, *, kind):
             # crash when LLVM emits stack protection and compiler-rt into the
             # same object. Build the runtime separately with the same SDK and
             # target, including Zig-specific symbols such as __zig_probe_stack.
+            # Keep this as a native object even under ThinLTO, matching Zig
+            # disabling LTO for its separate compiler-rt builds due to LLD bugs.
             compiler_rt = ctx.actions.declare_file(ctx.label.name + ".compiler_rt" + _object_extension(zigtargetinfo.triple.os))
 
             runtime_args = ctx.actions.args()
