@@ -1,5 +1,15 @@
 load("@rules_zig//zig:defs.bzl", "zig_binary", "zig_shared_library", "zig_static_library", "zig_test")
 
+zig_static_library(
+    name = "static_emit_ir_and_bc_only",
+    emit_bin = False,
+    emit_llvm_bc = True,
+    emit_llvm_ir = True,
+    main = "library.zig",
+    tags = ["manual"],
+    visibility = ["//zig/tests:__pkg__"],
+)
+
 zig_binary(
     name = "binary_emit_asm",
     emit_asm = True,
