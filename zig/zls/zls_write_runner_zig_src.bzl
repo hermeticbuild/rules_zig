@@ -1,6 +1,6 @@
 """Generates the ZLS runner source file."""
 
-load("@aspect_bazel_lib//lib:paths.bzl", "to_rlocation_path")
+load("@bazel_lib//lib:paths.bzl", "to_rlocation_path")
 
 def zig_toolchain_executable_rpath(ctx, zigtoolchaininfo):
     if zigtoolchaininfo.zig_exe.file != None:
