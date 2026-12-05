@@ -1,0 +1,35 @@
+module(
+    name = "rules_zig_cc_codegen_e2e",
+    bazel_compatibility = [">=8.0.0"],
+)
+
+bazel_dep(name = "llvm", version = "0.8.27")
+bazel_dep(name = "rules_cc", version = "0.2.29")
+bazel_dep(name = "rules_shell", version = "0.8.0")
+bazel_dep(name = "rules_zig", version = "0.6.1")
+local_path_override(
+    module_name = "rules_zig",
+    path = "../..",
+)
+
+zig = use_extension("@rules_zig//zig:extensions.bzl", "zig")
+zig.toolchain(
+    default = True,
+    zig_version = "0.17.1",
+)
+use_repo(zig, "zig_toolchains")
+
+llvm = use_extension("@llvm//extensions:llvm.bzl", "llvm")
+llvm.version(llvm_version = "22.1.8")
+llvm.configure(targets = [
+    "X86",
+    "AArch64",
+])
+use_repo(llvm, "llvm-project")
+
+register_toolchains("@llvm//toolchain:all")
+
+bazel_dep(name = "toolchains_buildbuddy", version = "0.0.4", dev_dependency = True)
+
+buildbuddy = use_extension("@toolchains_buildbuddy//:extensions.bzl", "buildbuddy", dev_dependency = True)
+use_repo(buildbuddy, "buildbuddy_toolchain")
