@@ -82,7 +82,7 @@ bazel_integration_tests(
 )
 
 TEST_VERSIONS = TOOL_VERSIONS.keys() + [
-    "0.17.0-dev.135+9df02121d",
+    "0.17.0-dev.2228+955228b68",
 ]
 
 [
