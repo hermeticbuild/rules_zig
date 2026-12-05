@@ -722,15 +722,15 @@ def zig_build_impl(ctx, *, kind):
         args.add_all(linkopts)
 
     if output_kind == "shared_library":
-        # By default, Zig build-lib -dynamic sets the SONAME of the shared
-        # library based on the name of its main module.
-        #
-        # This causes issue because the shared library name might:
-        # 1. Be set by the user using 'shared_lib_name' attribute.
-        # 2. Or default to a name based on the target label.
-        #
-        # Here we explicitly set the SONAME to match the output filename.
-        args.add(bin_output_name, format = "-fsoname=%s")
+        # Match the library identity to the output filename, including shared_lib_name.
+        if zigtargetinfo.triple.os in ["darwin", "ios", "macos", "tvos", "visionos", "watchos"]:
+            # Mach-O ignores SONAME and otherwise embeds the build-output path.
+            # Use @rpath so consumers can find the library through their runfiles.
+            args.add("-install_name", "@rpath/" + bin_output_name)
+        else:
+            # Zig defaults SONAME to the main module's name, which can differ from
+            # our target-derived filename or an explicit shared_lib_name.
+            args.add(bin_output_name, format = "-fsoname=%s")
 
     # Direct Zig uses these paths. The worker decodes this final block to
     # publish the same outputs from its private compiler cache.
