@@ -12,6 +12,7 @@ load(
     "bazel_builtin_module",
     BAZEL_BUILTIN_ATTRS = "ATTRS",
 )
+load("//zig/private/common:cc_codegen.bzl", "zig_cc_codegen", "zig_cc_codegen_validate")
 load("//zig/private/common:cdeps.bzl", "zig_cdeps_libc_flags", "zig_cdeps_libcxx_flags", "zig_cdeps_linker_inputs")
 load("//zig/private/common:csrcs.bzl", "zig_csrcs")
 load("//zig/private/common:data.bzl", "zig_collect_data", "zig_create_runfiles")
@@ -232,6 +233,8 @@ TOOLCHAINS = [
 ] + use_cc_toolchain(mandatory = False)
 
 EXEC_GROUPS = ZIG_EXEC_GROUPS | {
+    # Native code generation can run independently of the Zig SDK's platform.
+    "cpp_compile": exec_group(toolchains = use_cc_toolchain(mandatory = False)),
     # cc_common.link uses this group when it is declared. Require the Zig SDK
     # so its execution constraints also apply to the final C/C++ link.
     "cpp_link": exec_group(
@@ -358,9 +361,10 @@ def zig_build_impl(ctx, *, kind):
     translatectoolchaininfo = translate_c_toolchain.translatectoolchaininfo if translate_c_toolchain else None
 
     settings = ctx.attr._settings[ZigSettingsInfo]
+    cc_codegen = settings.use_cc_toolchain_codegen
     cc_toolchain, feature_configuration = find_cc_toolchain(
         ctx,
-        mandatory = settings.use_cc_common_link and kind != "zig_static_library",
+        mandatory = cc_codegen or (settings.use_cc_common_link and kind != "zig_static_library"),
         exec_group = "cpp_link",
     )
     thin_lto = cc_toolchain != None and cc_common.is_enabled(
@@ -370,8 +374,20 @@ def zig_build_impl(ctx, *, kind):
     if not thin_lto and "thin_lto" in ctx.features and "thin_lto" not in ctx.disabled_features:
         fail("Zig ThinLTO requires a C/C++ toolchain that enables the thin_lto feature.")
 
-    use_cc_common_link = (settings.use_cc_common_link or thin_lto) and kind != "zig_static_library"
-    build_object = use_cc_common_link or thin_lto
+    use_cc_common_link = (settings.use_cc_common_link or thin_lto or cc_codegen) and kind != "zig_static_library"
+    build_object = use_cc_common_link or thin_lto or cc_codegen
+    emit_raw_ir = thin_lto or cc_codegen
+
+    codegen_toolchain, codegen_features = None, None
+    if cc_codegen:
+        codegen_toolchain, codegen_features = find_cc_toolchain(
+            ctx,
+            mandatory = True,
+            exec_group = "cpp_compile",
+            disabled_features = ["thin_lto"],
+        )
+        if settings.incremental or settings.use_worker:
+            fail("C/C++ toolchain code generation does not support incremental or worker compilation.")
 
     if settings.incremental and thin_lto:
         fail("ThinLTO is incompatible with incremental Zig compilation.")
@@ -469,7 +485,7 @@ def zig_build_impl(ctx, *, kind):
     outputs = [bin_output] if bin_output else []
 
     compile_bin_output = bin_output
-    if thin_lto:
+    if emit_raw_ir and (bin_output or ctx.attr.emit_llvm_bc):
         compile_bin_output = ctx.actions.declare_file(ctx.label.name + ".raw.bc")
     elif use_cc_common_link:
         # Zig produces the object; the separate C/C++ link produces bin_output.
@@ -480,7 +496,7 @@ def zig_build_impl(ctx, *, kind):
         primary_emission = struct(
             kind = "bin",
             file = compile_bin_output,
-            flag = "--verbose-llvm-bc=%s" if thin_lto else "-femit-bin=%s",
+            flag = "--verbose-llvm-bc=%s" if emit_raw_ir else "-femit-bin=%s",
         )
 
     auxiliary_emissions = []
@@ -494,11 +510,11 @@ def zig_build_impl(ctx, *, kind):
         auxiliary_emissions.append(struct(
             kind = "llvm_ir",
             file = ctx.actions.declare_file(ctx.label.name + ".ll"),
-            flag = "--verbose-llvm-ir=%s" if thin_lto else "-femit-llvm-ir=%s",
+            flag = "--verbose-llvm-ir=%s" if emit_raw_ir else "-femit-llvm-ir=%s",
         ))
 
     if ctx.attr.emit_llvm_bc:
-        if thin_lto:
+        if emit_raw_ir:
             output_groups["llvm_bc"] = depset([compile_bin_output])
         else:
             auxiliary_emissions.append(struct(
@@ -556,6 +572,14 @@ def zig_build_impl(ctx, *, kind):
             import_names = import_names,
         )
 
+    if cc_codegen:
+        zig_cc_codegen_validate(
+            ctx,
+            zigtoolchaininfo = zigtoolchaininfo,
+            settings = settings,
+            root_module = root_module,
+        )
+
     if thin_lto:
         if not bin_output:
             fail("ThinLTO requires emit_bin=True for a Zig static library.")
@@ -592,7 +616,7 @@ def zig_build_impl(ctx, *, kind):
         args = args,
     )
 
-    if thin_lto:
+    if emit_raw_ir:
         # Zig 0.17 emits raw bitcode as a diagnostic dump. Disable its regular
         # object output and leave LLVM optimization to the C/C++ toolchain.
         mnemonic = "ZigEmitBitcode"
@@ -714,7 +738,7 @@ def zig_build_impl(ctx, *, kind):
         # The C/C++ toolchain can select PIC inputs even for an executable.
         args.add("-fPIC")
 
-    if command == "test-obj" and not thin_lto:
+    if command == "test-obj" and not emit_raw_ir:
         # Zig 0.16's LLVM StackProtector pass crashes for test-obj when
         # compiler-rt provides __stack_chk_fail as an alias.
         # See: https://codeberg.org/ziglang/zig/issues/31702
@@ -796,7 +820,7 @@ def zig_build_impl(ctx, *, kind):
 
     # Perform any separate C/C++ link and prepare library link metadata.
     compilation_outputs = None
-    if build_object:
+    if build_object and bin_output:
         object_file = compile_bin_output
         compilation_kwargs = {}
         if thin_lto:
@@ -808,6 +832,17 @@ def zig_build_impl(ctx, *, kind):
                 mode = settings.mode,
             )
             compilation_kwargs["lto_compilation_context"] = lto_context
+        elif cc_codegen:
+            object_file = ctx.actions.declare_file(ctx.label.name + _object_extension(zigtargetinfo.triple.os))
+            zig_cc_codegen(
+                ctx,
+                raw = compile_bin_output,
+                output = object_file,
+                cc_toolchain = codegen_toolchain,
+                feature_configuration = codegen_features,
+                mode = settings.mode,
+                arch = zigtargetinfo.triple.arch,
+            )
 
         objects = [object_file]
         if ctx.attr.compiler_runtime == "include" or (use_cc_common_link and ctx.attr.compiler_runtime == "default"):
@@ -847,7 +882,11 @@ def zig_build_impl(ctx, *, kind):
                 "-OReleaseSmall" if runtime_release_small else "-OReleaseFast",
                 "-fno-stack-protector",
             ])
-            runtime_args.add(compiler_rt, format = "-femit-bin=%s")
+            runtime_output = compiler_rt
+            if cc_codegen:
+                runtime_output = ctx.actions.declare_file(ctx.label.name + ".compiler_rt.raw.bc")
+                runtime_args.add_all(["-fllvm", "-fno-libllvm", "-fno-lld", "-fno-emit-bin"])
+            runtime_args.add(runtime_output, format = "--verbose-llvm-bc=%s" if cc_codegen else "-femit-bin=%s")
             runtime_args.add(ctx.file._compiler_rt_src)
             runtime_inputs = [ctx.file._compiler_rt_src, zigtoolchaininfo.validation]
             if zigtoolchaininfo.zig_lib.file:
@@ -860,12 +899,22 @@ def zig_build_impl(ctx, *, kind):
                 command = "build-obj",
                 compiler_args = runtime_args,
                 worker = None,
-                outputs = [compiler_rt],
+                outputs = [runtime_output],
                 inputs = runtime_inputs,
                 mnemonic = "ZigCompilerRuntime",
                 progress_message = "zig build-obj compiler-rt for %{label}",
                 **zig_build_kwargs
             )
+            if cc_codegen:
+                zig_cc_codegen(
+                    ctx,
+                    raw = runtime_output,
+                    output = compiler_rt,
+                    cc_toolchain = codegen_toolchain,
+                    feature_configuration = codegen_features,
+                    mode = "release_small" if runtime_release_small else "release_fast",
+                    arch = zigtargetinfo.triple.arch,
+                )
             objects.append(compiler_rt)
 
         # The same PIC objects can be used for either C/C++ link mode.
@@ -897,9 +946,8 @@ def zig_build_impl(ctx, *, kind):
         if is_shared_library:
             exported_library_to_link = link_outputs.library_to_link
 
-    elif thin_lto:
-        # Preserve the archive's member objects and their LTO context so a
-        # downstream C/C++ link can schedule backends for those members.
+    elif build_object and bin_output:
+        # Preserve archive members, including LTO metadata when present.
         _, link_outputs = cc_common.create_linking_context_from_compilation_outputs(
             actions = ctx.actions,
             name = ctx.label.name,

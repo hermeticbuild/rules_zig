@@ -1,0 +1,128 @@
+"""Contracts for the independent Clang code-generation path."""
+
+load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
+load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
+load("//zig/private/providers:zig_settings_info.bzl", "ZigSettingsInfo")
+load(":util.bzl", "assert_find_action", "canonical_label")
+
+_SETTING = canonical_label("@//zig/settings:use_cc_toolchain_codegen")
+_HOST_SETTING = canonical_label("@//zig/settings:host_use_cc_toolchain_codegen")
+_SETTINGS = {
+    _SETTING: True,
+    "//command_line_option:features": ["-thin_lto"],
+    "//command_line_option:platforms": canonical_label("@//zig/tests/platforms:x86_64-linux"),
+    canonical_label("@//zig/settings:use_cc_common_link"): False,
+    canonical_label("@zig_toolchains//:version"): "0.17.1",
+}
+
+def _pipeline_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    emit = assert_find_action(env, "ZigEmitBitcode")
+    runtime = assert_find_action(env, "ZigCompilerRuntime")
+    link = assert_find_action(env, "CppLink")
+    actions = analysistest.target_actions(env)
+    native = [action for action in actions if action.mnemonic == "ZigClangCompile"]
+    asserts.equals(env, 2, len(native))
+    asserts.false(env, any([action.mnemonic in ("ZigThinLTOPrepare", "CcLtoBackendCompile") for action in actions]))
+    if emit and runtime and link:
+        for frontend in (emit, runtime):
+            raw = frontend.outputs.to_list()[0]
+            asserts.true(env, raw.basename.endswith(".raw.bc"))
+            asserts.true(env, "--verbose-llvm-bc=" + raw.path in frontend.argv)
+            asserts.true(env, "-fno-libllvm" in frontend.argv)
+            asserts.true(env, "-fno-emit-bin" in frontend.argv)
+            consumers = [action for action in native if raw in action.inputs.to_list()]
+            asserts.equals(env, 1, len(consumers))
+            if consumers:
+                action = consumers[0]
+                asserts.true(env, "-fno-lto" in action.argv)
+                asserts.false(env, "-fno-vectorize" in action.argv)
+                asserts.true(env, action.outputs.to_list()[0] in link.inputs.to_list())
+        asserts.true(env, "-lc" in emit.argv)
+        asserts.true(env, "-lc" in runtime.argv)
+    return analysistest.end(env)
+
+_pipeline_test = analysistest.make(_pipeline_test_impl, config_settings = _SETTINGS)
+
+def _archive_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    target = analysistest.target_under_test(env)
+    native = assert_find_action(env, "ZigClangCompile")
+    if native:
+        libraries = [library for item in target[CcInfo].linking_context.linker_inputs.to_list() for library in item.libraries if item.owner == target.label]
+        asserts.equals(env, 1, len(libraries))
+        if libraries:
+            asserts.equals(env, native.outputs.to_list(), libraries[0].objects or libraries[0].pic_objects)
+    return analysistest.end(env)
+
+_archive_test = analysistest.make(_archive_test_impl, config_settings = _SETTINGS)
+
+def _auxiliary_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    target = analysistest.target_under_test(env)
+    emit = assert_find_action(env, "ZigEmitBitcode")
+    asserts.equals(env, [], target[DefaultInfo].files.to_list())
+    asserts.false(env, any([action.mnemonic in ("ZigClangCompile", "CppLink", "ZigCompilerRuntime") for action in analysistest.target_actions(env)]))
+    if emit:
+        groups = target[OutputGroupInfo]
+        for file in groups.llvm_ir.to_list():
+            asserts.true(env, "--verbose-llvm-ir=" + file.path in emit.argv)
+        for file in groups.llvm_bc.to_list():
+            asserts.true(env, "--verbose-llvm-bc=" + file.path in emit.argv)
+    return analysistest.end(env)
+
+_auxiliary_test = analysistest.make(_auxiliary_test_impl, config_settings = _SETTINGS)
+
+def _disabled_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    assert_find_action(env, "ZigBuildExe")
+    asserts.false(env, any([action.mnemonic == "ZigClangCompile" for action in analysistest.target_actions(env)]))
+    return analysistest.end(env)
+
+_disabled_test = analysistest.make(_disabled_test_impl, config_settings = _SETTINGS | {_SETTING: False})
+
+def _host_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    asserts.equals(env, ctx.attr.expected, analysistest.target_under_test(env)[ZigSettingsInfo].use_cc_toolchain_codegen)
+    return analysistest.end(env)
+
+_host_enabled_test = analysistest.make(_host_test_impl, attrs = {"expected": attr.bool()}, config_settings = {_SETTING: False, _HOST_SETTING: True})
+_host_disabled_test = analysistest.make(_host_test_impl, attrs = {"expected": attr.bool()}, config_settings = {_SETTING: True, _HOST_SETTING: False})
+
+def _unsupported_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    asserts.expect_failure(env, ctx.attr.message)
+    return analysistest.end(env)
+
+_worker_test = analysistest.make(_unsupported_test_impl, attrs = {"message": attr.string()}, expect_failure = True, config_settings = _SETTINGS | {canonical_label("@//zig/settings:use_worker"): True})
+_full_lto_test = analysistest.make(_unsupported_test_impl, attrs = {"message": attr.string()}, expect_failure = True, config_settings = _SETTINGS | {canonical_label("@//zig/settings:zigopt"): ["-flto"]})
+_runtime_mode_test = analysistest.make(_unsupported_test_impl, attrs = {"message": attr.string()}, expect_failure = True, config_settings = _SETTINGS | {canonical_label("@//zig/settings:zigopt"): ["--debug-rt=Debug"]})
+_instrumentation_test = analysistest.make(_unsupported_test_impl, attrs = {"message": attr.string()}, expect_failure = True, config_settings = _SETTINGS | {"//command_line_option:copt": ["-fsanitize=address"]})
+_assembly_test = analysistest.make(_unsupported_test_impl, attrs = {"message": attr.string()}, expect_failure = True, config_settings = _SETTINGS)
+
+def cc_codegen_test_suite(name):
+    """Declare tests requiring a Clang toolchain, without ThinLTO private APIs.
+
+    Args:
+        name: Test suite name.
+    """
+    tests = []
+    for suffix, test_rule, target, attrs in [
+        ("binary", _pipeline_test, "//zig/tests/simple-binary:binary", {}),
+        ("test", _pipeline_test, "//zig/tests/simple-test:test", {}),
+        ("shared", _pipeline_test, "//zig/tests/simple-shared-library:shared", {}),
+        ("archive", _archive_test, "//zig/tests/simple-library:library", {}),
+        ("auxiliary", _auxiliary_test, "//zig/tests/emit-attr:static_emit_ir_and_bc_only", {}),
+        ("disabled", _disabled_test, "//zig/tests/simple-binary:binary", {}),
+        ("host_enabled", _host_enabled_test, "//zig/tests:exec_settings", {"expected": True}),
+        ("host_disabled", _host_disabled_test, "//zig/tests:exec_settings", {"expected": False}),
+        ("worker", _worker_test, "//zig/tests/simple-binary:binary", {"message": "does not support incremental or worker compilation"}),
+        ("full_lto", _full_lto_test, "//zig/tests/simple-binary:binary", {"message": "cannot be combined with Zig option '-flto'"}),
+        ("runtime_mode", _runtime_mode_test, "//zig/tests/simple-binary:binary", {"message": "cannot be combined with Zig option '--debug-rt=Debug'"}),
+        ("instrumentation", _instrumentation_test, "//zig/tests/simple-binary:binary", {"message": "does not support C/C++ option '-fsanitize=address'"}),
+        ("assembly", _assembly_test, "//zig/tests/emit-attr:binary_emit_asm", {"message": "does not support linker_script or auxiliary assembly output"}),
+    ]:
+        test_name = name + "_" + suffix
+        test_rule(name = test_name, size = "small", target_under_test = target, tags = ["manual"], **attrs)
+        tests.append(test_name)
+    native.test_suite(name = name, tags = ["manual"], tests = tests)

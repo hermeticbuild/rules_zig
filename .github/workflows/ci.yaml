@@ -310,6 +310,28 @@ jobs:
           tagFilters: ${{ matrix.tagFilters }}
           buildbuddyApiKey: ${{ secrets.BUILDBUDDY_API_KEY || '' }}
 
+  test-cc-codegen:
+    runs-on: ubuntu-latest
+    needs: [matrix-prep-bazelversion]
+    strategy:
+      fail-fast: false
+      matrix:
+        bazelVersion: ${{ fromJSON(needs.matrix-prep-bazelversion.outputs.bazelversions) }}
+    name: Clang code generation with Bazel ${{ matrix.bazelVersion }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ./.github/actions/test
+        with:
+          os: ubuntu-latest
+          folder: e2e/cc-codegen
+          bazelVersion: ${{ matrix.bazelVersion }}
+          docsEnabled: false
+          zigVersion: "0.17.1"
+          targetPattern: "//..."
+          tagFilters: ""
+          bazelFlags: "--config=native"
+          buildbuddyApiKey: ${{ secrets.BUILDBUDDY_API_KEY || '' }}
+
   all_tests:
     runs-on: ubuntu-latest
     needs:
@@ -317,6 +339,7 @@ jobs:
       - matrix-prep-zigversion
       - test-bazel-versions
       - test-zig-versions
+      - test-cc-codegen
       #- test-zig-docs
       - integration-tests
     if: ${{ always() }}
