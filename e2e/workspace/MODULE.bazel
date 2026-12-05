@@ -5,6 +5,14 @@ bazel_dep(name = "bazel_skylib", version = "1.9.0", dev_dependency = True)
 bazel_dep(name = "platforms", version = "1.1.0", dev_dependency = True)
 bazel_dep(name = "rules_cc", version = "0.2.29", dev_dependency = True)
 
+# Pin the restored legacy toolchain until bazelbuild/apple_support#707 is fixed.
+archive_override(
+    module_name = "apple_support",
+    sha256 = "ca1f3b9f858d49a5723db2b0284982520ba963aa18d5cbf90c531c1268e541a6",
+    strip_prefix = "apple_support-acb426181cf6171fd17d7ad8cef6dc9963a49435",
+    urls = ["https://github.com/bazelbuild/apple_support/archive/acb426181cf6171fd17d7ad8cef6dc9963a49435.tar.gz"],
+)
+
 local_path_override(
     module_name = "rules_zig",
     path = "../..",
