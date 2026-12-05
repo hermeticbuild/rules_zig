@@ -151,6 +151,25 @@ configure Zig compilation and carry the library requirements to the final link.
 `use_cc_common_link` enables libc in the Zig compilation so the C runtime can
 call Zig's C ABI `main`. Use Zig's own linker for libc-free executables.
 
+#### Cross-language ThinLTO
+
+`--features=thin_lto` enables ThinLTO for Zig targets when the resolved C/C++
+toolchain provides it. Zig binaries, tests, and shared libraries then use the
+C/C++ link. Static libraries expose their ThinLTO members through `CcInfo` for
+downstream C/C++ links. Enable the feature on each compilation that should
+participate and on the final link. Keep bitcode archives on links with a
+compatible LLVM toolchain.
+
+The C/C++ toolchain's `thin_lto` feature must make its compile action emit
+ThinLTO bitcode and, when requested, matching minimized indexing bitcode.
+
+This path currently requires Bazel 9, rules_cc 0.2.29 or newer, and Zig 0.17.1
+with a matching Clang toolchain.
+Configure Zig and C/C++ toolchains for compatible target architectures and ABIs.
+LLVM IR and bitcode output groups expose raw Zig output before Clang optimization.
+Incremental compilation and auxiliary assembly outputs are unsupported in this
+mode. Build C sources in `cc_library` dependencies.
+
 ## Usage Examples
 
 <!-- TODO[AH] Create an instructive example.

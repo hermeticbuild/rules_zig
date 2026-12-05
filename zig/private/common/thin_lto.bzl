@@ -1,0 +1,116 @@
+"""Prepare a Zig compilation unit for the C/C++ toolchain's ThinLTO link."""
+
+load("@rules_cc//cc:action_names.bzl", "ACTION_NAMES")
+load("@rules_cc//cc:find_cc_toolchain.bzl", "CC_TOOLCHAIN_TYPE")
+load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
+
+_OPTIMIZATION = {
+    "debug": "-O0",
+    "release_safe": "-O3",
+    "release_fast": "-O3",
+    "release_small": "-Oz",
+}
+
+def zig_thin_lto_validate(ctx, *, zigtoolchaininfo, settings, root_module):
+    """Check the Zig settings and output modes supported by the raw bitcode path.
+
+    Args:
+        ctx: Zig rule context.
+        zigtoolchaininfo: Resolved Zig compiler toolchain.
+        settings: Active Zig build settings.
+        root_module: Root Zig module and its transitive module specifications.
+    """
+    if zigtoolchaininfo.zig_version != "0.17.1":
+        fail("ThinLTO currently requires Zig 0.17.1.")
+    if ctx.attr.csrcs or ctx.attr.copts:
+        fail("ThinLTO requires C sources in cc_library dependencies rather than csrcs/copts.")
+    if ctx.file.linker_script or ctx.attr.emit_asm:
+        fail("ThinLTO does not support linker_script or auxiliary assembly output.")
+
+    # These flags would change the raw output, optimization, or target that
+    # the preparation action expects. The first settings arguments set -O.
+    options = list(settings.args[2:])
+    for module in [root_module.module_context] + root_module.transitive_module_contexts.to_list():
+        options.extend(module.zigopts)
+    for option in options:
+        if option in ("-fno-llvm", "-flibllvm", "-flld", "-fno-PIC", "-target") or option.startswith(("-ofmt=", "-flto", "-femit-", "-fno-emit-", "-O", "--verbose-llvm-bc")):
+            fail("ThinLTO cannot be combined with Zig option '{}'.".format(option))
+
+def zig_thin_lto_prelink(ctx, *, raw, cc_toolchain, feature_configuration, mode):
+    """Prepare raw bitcode for rules_cc's indexing and backend actions.
+
+    Zig's raw bitcode has no ThinLTO summaries. Clang runs the prelink
+    optimization pipeline and emits full bitcode with summaries, plus
+    matching minimized bitcode when requested.
+
+    Args:
+        ctx: Zig rule context.
+        raw: Frontend bitcode emitted by Zig.
+        cc_toolchain: Resolved C/C++ toolchain for the cpp_link execution group.
+        feature_configuration: C/C++ features active for this target.
+        mode: Active Zig optimization mode.
+
+    Returns:
+        A pair of the full bitcode object and its LTO compilation context.
+    """
+    if "clang" not in cc_toolchain.compiler:
+        fail("Zig ThinLTO requires a Clang C/C++ toolchain, got '{}'.".format(cc_toolchain.compiler))
+
+    full = ctx.actions.declare_file(ctx.label.name + ".o")
+    use_minimized_bitcode = not cc_common.is_enabled(
+        feature_configuration = feature_configuration,
+        feature_name = "no_use_lto_indexing_bitcode_file",
+    )
+    minimized = ctx.actions.declare_file(ctx.label.name + ".indexing.o") if use_minimized_bitcode else None
+    backend_flags = ctx.fragments.cpp.copts + ctx.fragments.cpp.conlyopts + [_OPTIMIZATION[mode]]
+
+    variables = cc_common.create_compile_variables(
+        cc_toolchain = cc_toolchain,
+        feature_configuration = feature_configuration,
+        source_file = raw.path,
+        output_file = full.path,
+        use_pic = True,
+        user_compile_flags = backend_flags + ["-x", "ir"],
+        variables_extension = {"lto_indexing_bitcode_file": minimized.path} if minimized else {},
+    )
+    action = ACTION_NAMES.c_compile
+    command_line = cc_common.get_memory_inefficient_command_line(
+        feature_configuration = feature_configuration,
+        action_name = action,
+        variables = variables,
+    )
+    args = ctx.actions.args()
+    args.add_all(command_line)
+    args.add("-Wno-override-module")
+
+    # The C compile action can supply include paths that LLVM IR does not use.
+    args.add("-Wno-unused-command-line-argument")
+    ctx.actions.run(
+        executable = cc_common.get_tool_for_action(
+            feature_configuration = feature_configuration,
+            action_name = action,
+        ),
+        arguments = [args],
+        inputs = [raw],
+        tools = cc_toolchain.all_files,
+        outputs = [full, minimized] if minimized else [full],
+        env = cc_common.get_environment_variables(
+            feature_configuration = feature_configuration,
+            action_name = action,
+            variables = variables,
+        ),
+        execution_requirements = {
+            requirement: ""
+            for requirement in cc_common.get_execution_requirements(
+                feature_configuration = feature_configuration,
+                action_name = action,
+            )
+        } | {tag: "" for tag in ctx.attr.tags},
+        exec_group = "cpp_link",
+        toolchain = CC_TOOLCHAIN_TYPE,
+        mnemonic = "ZigThinLTOPrepare",
+        progress_message = "Preparing Zig ThinLTO bitcode %{label}",
+    )
+    return full, cc_common.create_lto_compilation_context(objects = {
+        full: (minimized, backend_flags),
+    })
