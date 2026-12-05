@@ -1,7 +1,7 @@
 """Expand location placeholders and make variables on attributes.
 """
 
-load("@aspect_bazel_lib//lib:expand_make_vars.bzl", "expand_locations", "expand_variables")
+load("@bazel_lib//lib:expand_make_vars.bzl", "expand_locations", "expand_variables")
 
 def location_expansion(*, ctx, targets, outputs, attribute_name, strings):
     """Perform location make variable expansion on the given strings.

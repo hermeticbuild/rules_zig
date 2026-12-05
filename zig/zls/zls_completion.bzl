@@ -1,6 +1,6 @@
 """Implementation of the zls_completion macro."""
 
-load("@aspect_bazel_lib//lib:utils.bzl", "utils")
+load("@bazel_lib//lib:utils.bzl", "utils")
 load("@bazel_skylib//rules:expand_template.bzl", "expand_template")
 load("@platforms//host:constraints.bzl", "HOST_CONSTRAINTS")
 load("//zig:defs.bzl", "zig_binary", "zig_test")
