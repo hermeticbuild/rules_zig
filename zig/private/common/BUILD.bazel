@@ -84,7 +84,7 @@ bzl_library(
     name = "location_expansion",
     srcs = ["location_expansion.bzl"],
     visibility = ["//zig:__subpackages__"],
-    deps = ["@aspect_bazel_lib//lib:expand_make_vars"],
+    deps = ["@bazel_lib//lib:expand_make_vars"],
 )
 
 bzl_library(
