@@ -113,6 +113,10 @@ def _zig_transition_impl(settings, attr):
         result["//zig/settings:use_cc_common_link"] = attr.use_cc_common_link == 1
     if attr.host_use_cc_common_link != -1:
         result["//zig/settings:host_use_cc_common_link"] = attr.host_use_cc_common_link == 1
+    if attr.use_cc_toolchain_codegen != -1:
+        result["//zig/settings:use_cc_toolchain_codegen"] = attr.use_cc_toolchain_codegen == 1
+    if attr.host_use_cc_toolchain_codegen != -1:
+        result["//zig/settings:host_use_cc_toolchain_codegen"] = attr.host_use_cc_toolchain_codegen == 1
     if attr.mode:
         result["//zig/settings:mode"] = attr.mode
     if attr.host_mode:
@@ -139,6 +143,8 @@ _zig_transition = transition(
         "@zig_toolchains//:version",
         "//zig/settings:use_cc_common_link",
         "//zig/settings:host_use_cc_common_link",
+        "//zig/settings:use_cc_toolchain_codegen",
+        "//zig/settings:host_use_cc_toolchain_codegen",
         "//zig/settings:mode",
         "//zig/settings:host_mode",
         "//zig/settings:threaded",
@@ -154,6 +160,8 @@ _zig_transition = transition(
         "@zig_toolchains//:version",
         "//zig/settings:use_cc_common_link",
         "//zig/settings:host_use_cc_common_link",
+        "//zig/settings:use_cc_toolchain_codegen",
+        "//zig/settings:host_use_cc_toolchain_codegen",
         "//zig/settings:mode",
         "//zig/settings:host_mode",
         "//zig/settings:threaded",
@@ -208,6 +216,16 @@ def _make_attrs(*, executable):
                 "1 means use cc_common.link."
             ),
             mandatory = False,
+            values = [-1, 0, 1],
+            default = -1,
+        ),
+        "use_cc_toolchain_codegen": attr.int(
+            doc = "Use the resolved Clang C/C++ toolchain for Zig machine-code generation and linking. -1 preserves the current setting, 0 disables it, and 1 enables it.",
+            values = [-1, 0, 1],
+            default = -1,
+        ),
+        "host_use_cc_toolchain_codegen": attr.int(
+            doc = "Use the resolved Clang C/C++ toolchain for Zig machine-code generation and linking in the host configuration. -1 preserves the current setting, 0 disables it, and 1 enables it.",
             values = [-1, 0, 1],
             default = -1,
         ),
