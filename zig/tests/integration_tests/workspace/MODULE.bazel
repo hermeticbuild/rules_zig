@@ -12,7 +12,7 @@ local_path_override(
 
 zig = use_extension("@rules_zig//zig:extensions.bzl", "zig")
 zig.index(file = "extra-versions.json")
-zig.toolchain(zig_version = "0.17.0-dev.135+9df02121d")
+zig.toolchain(zig_version = "0.17.0-dev.2228+955228b68")
 zig.toolchain(
     default = True,
     zig_version = "0.17.1",
