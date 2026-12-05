@@ -728,6 +728,8 @@ def zig_build_impl(ctx, *, kind):
             # Use @rpath so consumers can find the library through their runfiles.
             args.add("-install_name", "@rpath/" + bin_output_name)
         else:
+            # Zig defaults SONAME to the main module's name, which can differ from
+            # our target-derived filename or an explicit shared_lib_name.
             args.add(bin_output_name, format = "-fsoname=%s")
 
     # Direct Zig uses these paths. The worker decodes this final block to
