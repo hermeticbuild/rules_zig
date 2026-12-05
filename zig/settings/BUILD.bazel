@@ -12,11 +12,13 @@ settings(
     host_mode = ":host_mode",
     host_threaded = ":host_threaded",
     host_use_cc_common_link = ":host_use_cc_common_link",
+    host_use_cc_toolchain_codegen = "host_use_cc_toolchain_codegen",
     host_zigopt = ":host_zigopt",
     incremental = ":incremental",
     mode = ":mode",
     threaded = ":threaded",
     use_cc_common_link = ":use_cc_common_link",
+    use_cc_toolchain_codegen = "use_cc_toolchain_codegen",
     use_worker = ":use_worker",
     visibility = ["//visibility:public"],
     zigopt = ":zigopt",
@@ -51,6 +53,18 @@ bool_flag(
 
 bool_flag(
     name = "host_use_cc_common_link",
+    build_setting_default = False,
+    visibility = ["//visibility:private"],
+)
+
+bool_flag(
+    name = "use_cc_toolchain_codegen",
+    build_setting_default = False,
+    visibility = ["//visibility:private"],
+)
+
+bool_flag(
+    name = "host_use_cc_toolchain_codegen",
     build_setting_default = False,
     visibility = ["//visibility:private"],
 )
