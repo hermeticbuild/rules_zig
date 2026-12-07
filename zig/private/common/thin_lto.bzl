@@ -23,6 +23,7 @@ def zig_thin_lto_validate(ctx, *, zigtoolchaininfo, settings, root_module):
     if not bazel_features.cc.cc_common_is_in_rules_cc:
         fail("Zig ThinLTO requires Bazel 9 or newer for rules_cc's LTO APIs.")
     version = zigtoolchaininfo.zig_version
+
     # Zig 0.18 replaces the verbose LLVM output flags with object formats.
     if not version.startswith("0.17.") or not semver.gte(version, "0.17.1"):
         fail("ThinLTO currently requires Zig 0.17.x (at least 0.17.1).")
