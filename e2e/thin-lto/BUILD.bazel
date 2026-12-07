@@ -1,32 +1,11 @@
 load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("@rules_zig//zig:defs.bzl", "zig_static_library")
-load("@rules_zig//zig/tests:llvm_ir_library.bzl", "llvm_ir_library")
 
 cc_library(
     name = "scale",
     srcs = ["scale.cc"],
     linkstatic = True,
-)
-
-llvm_ir_library(
-    name = "ir_math",
-    src = "math.ll",
-)
-
-cc_test(
-    name = "ir_test",
-    size = "small",
-    srcs = ["main.cc"],
-    linkstatic = True,
-    target_compatible_with = [
-        "@platforms//cpu:x86_64",
-        "@platforms//os:linux",
-    ],
-    deps = [
-        "ir_math",
-        "scale",
-    ],
 )
 
 zig_static_library(

@@ -73,18 +73,6 @@ zig_packages_test_suite(name = "zig_packages_test")
 zigopt_test_suite(name = "zigopt_test")
 
 bzl_library(
-    name = "llvm_ir_library",
-    srcs = ["llvm_ir_library.bzl"],
-    visibility = ["//visibility:public"],
-    deps = [
-        "//zig/private:cc_helper",
-        "//zig/private/common:cc_common",
-        "@rules_cc//cc:find_cc_toolchain_bzl",
-        "@rules_cc//cc/common",
-    ],
-)
-
-bzl_library(
     name = "util",
     srcs = ["util.bzl"],
     visibility = ["//visibility:public"],
