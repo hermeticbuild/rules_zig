@@ -15,7 +15,6 @@ def _llvm_ir_compile(
         exec_group,
         output = None,
         user_compile_flags = [],
-        additional_compile_flags = [],
         execution_requirements = {},
         mnemonic = "LlvmIrCompile",
         progress_message = "Compiling LLVM IR %{label}"):
@@ -35,8 +34,6 @@ def _llvm_ir_compile(
         exec_group: Execution group containing the C/C++ toolchain.
         output: Declared object output, or None to declare name + ".o".
         user_compile_flags: Compilation flags also passed to ThinLTO backends.
-        additional_compile_flags: Flags appended after the toolchain command line
-            and also passed to ThinLTO backends.
         execution_requirements: Requirements added to those from the toolchain.
         mnemonic: Action mnemonic.
         progress_message: Action progress message.
@@ -73,7 +70,6 @@ def _llvm_ir_compile(
     )
     args = actions.args()
     args.add_all(command_line)
-    args.add_all(additional_compile_flags)
     args.add("-Wno-override-module")
 
     # The C compile action can supply include paths that LLVM IR does not use.
@@ -108,7 +104,7 @@ def _llvm_ir_compile(
     compilation_kwargs = {}
     if thin_lto:
         compilation_kwargs["lto_compilation_context"] = cc_common.create_lto_compilation_context(objects = {
-            full: (minimized, user_compile_flags + additional_compile_flags),
+            full: (minimized, user_compile_flags),
         })
     return cc_common.create_compilation_outputs(
         objects = objects,
