@@ -8,8 +8,8 @@ zig_static_library(
 )
 
 cc_binary(
-    name = "thin_lto_consumer",
-    srcs = ["thin_lto_consumer.c"],
+    name = "consumer",
+    srcs = ["consumer.c"],
     tags = ["manual"],
     visibility = ["//zig/tests:__pkg__"],
     deps = [":library"],

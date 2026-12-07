@@ -112,7 +112,7 @@ def thin_lto_test_suite(name):
     for suffix, test_rule, target in [
         ("binary", _binary_test, "simple-binary:binary"),
         ("archive", _archive_test, "simple-library:library"),
-        ("archive_consumer", _archive_consumer_test, "simple-library:thin_lto_consumer"),
+        ("archive_consumer", _archive_consumer_test, "simple-library:consumer"),
         ("disabled", _disabled_test, "simple-binary:binary"),
         ("incremental", _incremental_test, "simple-binary:binary"),
     ]:
