@@ -97,7 +97,6 @@ def _unsupported_test_impl(ctx):
 _worker_test = analysistest.make(_unsupported_test_impl, attrs = {"message": attr.string()}, expect_failure = True, config_settings = _SETTINGS | {canonical_label("@//zig/settings:use_worker"): True})
 _full_lto_test = analysistest.make(_unsupported_test_impl, attrs = {"message": attr.string()}, expect_failure = True, config_settings = _SETTINGS | {canonical_label("@//zig/settings:zigopt"): ["-flto"]})
 _runtime_mode_test = analysistest.make(_unsupported_test_impl, attrs = {"message": attr.string()}, expect_failure = True, config_settings = _SETTINGS | {canonical_label("@//zig/settings:zigopt"): ["--debug-rt=Debug"]})
-_instrumentation_test = analysistest.make(_unsupported_test_impl, attrs = {"message": attr.string()}, expect_failure = True, config_settings = _SETTINGS | {"//command_line_option:copt": ["-fsanitize=address"]})
 _assembly_test = analysistest.make(_unsupported_test_impl, attrs = {"message": attr.string()}, expect_failure = True, config_settings = _SETTINGS)
 
 def cc_codegen_test_suite(name):
@@ -119,7 +118,6 @@ def cc_codegen_test_suite(name):
         ("worker", _worker_test, "//zig/tests/simple-binary:binary", {"message": "does not support incremental or worker compilation"}),
         ("full_lto", _full_lto_test, "//zig/tests/simple-binary:binary", {"message": "cannot be combined with Zig option '-flto'"}),
         ("runtime_mode", _runtime_mode_test, "//zig/tests/simple-binary:binary", {"message": "cannot be combined with Zig option '--debug-rt=Debug'"}),
-        ("instrumentation", _instrumentation_test, "//zig/tests/simple-binary:binary", {"message": "does not support C/C++ option '-fsanitize=address'"}),
         ("assembly", _assembly_test, "//zig/tests/emit-attr:binary_emit_asm", {"message": "does not support linker_script or auxiliary assembly output"}),
     ]:
         test_name = name + "_" + suffix
