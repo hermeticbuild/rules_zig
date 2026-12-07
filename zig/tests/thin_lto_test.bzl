@@ -1,7 +1,9 @@
 """Analysis tests for Zig's handoff to the C/C++ ThinLTO pipeline."""
 
+load("@bazel_features//:features.bzl", "bazel_features")
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
+load("//zig:defs.bzl", "zig_configure_test")
 load(":util.bzl", "assert_find_action", "canonical_label")
 
 _FEATURES = "//command_line_option:features"
@@ -105,8 +107,7 @@ def thin_lto_test_suite(name):
         name: Name of the test suite.
     """
 
-    # Enabled cases require a Clang toolchain with the ThinLTO actions and the
-    # rules_cc private API allowlist entry for rules_zig.
+    # Scope the LLVM toolchain to these checks and skip the Bazel 8 native API.
     tests = []
     for suffix, test_rule, target in [
         ("binary", _binary_test, "simple-binary:binary"),
@@ -117,11 +118,22 @@ def thin_lto_test_suite(name):
     ]:
         test_name = name + "_" + suffix
         test_rule(
-            name = test_name,
+            name = test_name + "_actual",
             size = "small",
             tags = ["manual"],
             target_under_test = "//zig/tests/" + target,
         )
+        zig_configure_test(
+            name = test_name,
+            size = "small",
+            actual = test_name + "_actual",
+            extra_toolchains = ["@llvm//toolchain:linux_x86_64_to_linux_x86_64"],
+            target_compatible_with = [
+                "@platforms//os:linux",
+                "@platforms//cpu:x86_64",
+            ] if bazel_features.cc.cc_common_is_in_rules_cc else ["@platforms//:incompatible"],
+            zig_version = "0.17.1",
+        )
         tests.append(test_name)
 
-    native.test_suite(name = name, tags = ["manual"], tests = tests)
+    native.test_suite(name = name, tests = tests)

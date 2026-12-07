@@ -86,6 +86,14 @@ buildbuddy = use_extension(
 )
 use_repo(buildbuddy, "buildbuddy_toolchain")
 
+# Selected only by the ThinLTO analysis-test transitions.
+bazel_dep(name = "llvm", version = "0.8.27", dev_dependency = True)
+
+llvm = use_extension("@llvm//extensions:llvm.bzl", "llvm", dev_dependency = True)
+llvm.version(llvm_version = "22.1.8")
+llvm.configure(targets = ["X86"])
+use_repo(llvm, "llvm-project")
+
 bazel_dep(name = "bazel_features", version = "1.47.1", dev_dependency = True)
 bazel_dep(name = "stardoc", version = "0.8.1", dev_dependency = True)
 bazel_dep(name = "rules_go", version = "0.60.0", dev_dependency = True)  # required as of gazelle 0.50.0 to avoid `failed to build tools: go: go.work requires go >= 1.24.12 (running go 1.23.5; GOTOOLCHAIN=local)`

@@ -1,0 +1,51 @@
+load("@bazel_features//:features.bzl", "bazel_features")
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+load("@rules_zig//zig:defs.bzl", "zig_configure_test", "zig_static_library")
+
+THIN_LTO_FEATURES = [
+    "thin_lto",
+    # Exercise per-link indexing for the Zig static archive members.
+    "-thin_lto_all_linkstatic_use_shared_nonlto_backends",
+    "-thin_lto_linkstatic_tests_use_shared_nonlto_backends",
+]
+
+cc_library(
+    name = "scale",
+    srcs = ["scale.cc"],
+    copts = ["-O2"],
+    features = THIN_LTO_FEATURES,
+    linkstatic = True,
+    tags = ["manual"],
+)
+
+zig_static_library(
+    name = "math",
+    features = THIN_LTO_FEATURES,
+    main = "math.zig",
+    tags = ["manual"],
+    deps = ["scale"],
+)
+
+cc_test(
+    name = "cross_language_test_actual",
+    size = "small",
+    srcs = ["main.cc"],
+    copts = ["-O2"],
+    features = THIN_LTO_FEATURES,
+    linkstatic = True,
+    tags = ["manual"],
+    deps = ["math"],
+)
+
+zig_configure_test(
+    name = "cross_language_test",
+    size = "small",
+    actual = "cross_language_test_actual",
+    extra_toolchains = ["@llvm//toolchain:linux_x86_64_to_linux_x86_64"],
+    mode = "release_fast",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ] if bazel_features.cc.cc_common_is_in_rules_cc else ["@platforms//:incompatible"],
+    zig_version = "0.17.1",
+)
