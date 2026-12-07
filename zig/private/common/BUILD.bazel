@@ -68,6 +68,7 @@ bzl_library(
     visibility = ["//zig:__subpackages__"],
     deps = [
         "cc_common",
+        "semver",
         "@bazel_features//:features",
     ],
 )

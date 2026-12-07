@@ -163,8 +163,8 @@ compatible LLVM toolchain.
 The C/C++ toolchain's `thin_lto` feature must make its compile action emit
 ThinLTO bitcode and, when requested, matching minimized indexing bitcode.
 
-This path currently requires Bazel 9, rules_cc 0.2.29 or newer, and Zig 0.17.1
-with a matching Clang toolchain.
+This path currently requires Bazel 9, rules_cc 0.2.29 or newer, and Zig 0.17.x
+(at least 0.17.1) with a matching Clang toolchain.
 Configure Zig and C/C++ toolchains for compatible target architectures and ABIs.
 LLVM IR and bitcode output groups expose raw Zig output before Clang optimization.
 Incremental compilation and auxiliary assembly outputs are unsupported in this
