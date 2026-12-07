@@ -52,14 +52,21 @@ bzl_library(
 )
 
 bzl_library(
-    name = "thin_lto",
-    srcs = ["thin_lto.bzl"],
+    name = "cc_common",
+    srcs = ["cc_common.bzl"],
     visibility = ["//zig:__subpackages__"],
     deps = [
         "@rules_cc//cc:action_names.bzl",
         "@rules_cc//cc:find_cc_toolchain_bzl",
         "@rules_cc//cc/common",
     ],
+)
+
+bzl_library(
+    name = "thin_lto",
+    srcs = ["thin_lto.bzl"],
+    visibility = ["//zig:__subpackages__"],
+    deps = ["cc_common"],
 )
 
 bzl_library(
@@ -182,6 +189,7 @@ filegroup(
         ":BUILD.bazel",
         ":bazel_builtin.bzl",
         ":bazel_builtin.zig.tpl",
+        ":cc_common.bzl",
         ":cdeps.bzl",
         ":csrcs.bzl",
         ":data.bzl",
