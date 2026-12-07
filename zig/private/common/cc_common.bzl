@@ -4,7 +4,7 @@ load("@rules_cc//cc:action_names.bzl", "ACTION_NAMES")
 load("@rules_cc//cc:find_cc_toolchain.bzl", "CC_TOOLCHAIN_TYPE")
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 
-def _thin_lto_prelink(
+def _llvm_ir_compile(
         *,
         actions,
         feature_configuration,
@@ -15,12 +15,13 @@ def _thin_lto_prelink(
         exec_group,
         user_compile_flags = [],
         execution_requirements = {},
-        mnemonic = "CcThinLTOPrelink",
-        progress_message = "Preparing ThinLTO bitcode %{label}"):
-    """Prepare LLVM IR for rules_cc's ThinLTO indexing and backend actions.
+        mnemonic = "LlvmIrCompile",
+        progress_message = "Compiling LLVM IR %{label}"):
+    """Compile LLVM IR using the C/C++ toolchain.
 
-    Clang runs the prelink optimization pipeline and emits full bitcode with
-    summaries, plus matching minimized bitcode when requested.
+    Currently requires ThinLTO. Clang runs the prelink optimization pipeline
+    and emits full bitcode with summaries, plus matching minimized bitcode
+    when requested.
 
     Args:
         actions: Actions factory used to declare outputs and register compilation.
@@ -36,8 +37,11 @@ def _thin_lto_prelink(
         progress_message: Action progress message.
 
     Returns:
-        A pair of the full bitcode object and its LTO compilation context.
+        CcCompilationOutputs containing the object and its LTO metadata.
+        PIC objects are also available for non-PIC links.
     """
+    if not cc_common.is_enabled(feature_configuration = feature_configuration, feature_name = "thin_lto"):
+        fail("LLVM IR compilation currently requires the thin_lto feature.")
     if "clang" not in cc_toolchain.compiler:
         fail("ThinLTO requires a Clang C/C++ toolchain, got '{}'.".format(cc_toolchain.compiler))
 
@@ -95,10 +99,15 @@ def _thin_lto_prelink(
         mnemonic = mnemonic,
         progress_message = progress_message,
     )
-    return full, cc_common.create_lto_compilation_context(objects = {
-        full: (minimized, user_compile_flags),
-    })
+    objects = depset([full])
+    return cc_common.create_compilation_outputs(
+        objects = objects,
+        pic_objects = objects if use_pic else depset(),
+        lto_compilation_context = cc_common.create_lto_compilation_context(objects = {
+            full: (minimized, user_compile_flags),
+        }),
+    )
 
 cc_common_ext = struct(
-    thin_lto_prelink = _thin_lto_prelink,
+    llvm_ir_compile = _llvm_ir_compile,
 )

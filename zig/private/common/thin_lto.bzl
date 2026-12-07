@@ -48,9 +48,9 @@ def zig_thin_lto_prelink(ctx, *, raw, cc_toolchain, feature_configuration, mode)
         mode: Active Zig optimization mode.
 
     Returns:
-        A pair of the full bitcode object and its LTO compilation context.
+        CcCompilationOutputs containing the bitcode object and its LTO metadata.
     """
-    return cc_common_ext.thin_lto_prelink(
+    return cc_common_ext.llvm_ir_compile(
         actions = ctx.actions,
         feature_configuration = feature_configuration,
         cc_toolchain = cc_toolchain,

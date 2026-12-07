@@ -797,19 +797,22 @@ def zig_build_impl(ctx, *, kind):
     # Perform any separate C/C++ link and prepare library link metadata.
     compilation_outputs = None
     if build_object:
-        object_file = compile_bin_output
-        compilation_kwargs = {}
         if thin_lto:
-            object_file, lto_context = zig_thin_lto_prelink(
+            compilation_outputs = zig_thin_lto_prelink(
                 ctx,
                 raw = compile_bin_output,
                 cc_toolchain = cc_toolchain,
                 feature_configuration = feature_configuration,
                 mode = settings.mode,
             )
-            compilation_kwargs["lto_compilation_context"] = lto_context
+        else:
+            # The same PIC object can be used for either C/C++ link mode.
+            objects = depset([compile_bin_output])
+            compilation_outputs = cc_common.create_compilation_outputs(
+                objects = objects,
+                pic_objects = objects,
+            )
 
-        objects = [object_file]
         if ctx.attr.compiler_runtime == "include" or (use_cc_common_link and ctx.attr.compiler_runtime == "default"):
             # Zig 0.17 omits compiler-rt exports from test-obj. Zig 0.16 can
             # crash when LLVM emits stack protection and compiler-rt into the
@@ -866,15 +869,16 @@ def zig_build_impl(ctx, *, kind):
                 progress_message = "zig build-obj compiler-rt for %{label}",
                 **zig_build_kwargs
             )
-            objects.append(compiler_rt)
-
-        # The same PIC objects can be used for either C/C++ link mode.
-        objects = depset(objects)
-        compilation_outputs = cc_common.create_compilation_outputs(
-            objects = objects,
-            pic_objects = objects,
-            **compilation_kwargs
-        )
+            runtime_objects = depset([compiler_rt])
+            compilation_outputs = cc_common.merge_compilation_outputs(
+                compilation_outputs = [
+                    compilation_outputs,
+                    cc_common.create_compilation_outputs(
+                        objects = runtime_objects,
+                        pic_objects = runtime_objects,
+                    ),
+                ],
+            )
 
     if use_cc_common_link:
         is_shared_library = kind == "zig_shared_library"
