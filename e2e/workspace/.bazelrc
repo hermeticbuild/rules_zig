@@ -1,6 +1,10 @@
 # Configure Bazel for local testing
 try-import %workspace%/../../.bazelrc.common
 try-import %workspace%/../../.bazelrc.remote
+
+# Restore $(NM) for symbol tests until bazelbuild/apple_support#707 is fixed.
+common --repo_env=APPLE_SUPPORT_RULES_BASED_TOOLCHAIN=0
+
 try-import %workspace%/.bazelrc.user
 
 # docs: https://bazel.build/reference/command-line-reference#flag--workspace_status_command
