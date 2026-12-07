@@ -1,8 +1,6 @@
 """Generate native objects from Zig IR using the resolved C/C++ toolchain."""
 
-load("@rules_cc//cc:action_names.bzl", "ACTION_NAMES")
-load("@rules_cc//cc:find_cc_toolchain.bzl", "CC_TOOLCHAIN_TYPE")
-load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
+load(":cc_common.bzl", "cc_common_ext")
 load(":semver.bzl", "semver")
 
 _OPTIMIZATION = {
@@ -37,6 +35,11 @@ def zig_cc_codegen_validate(ctx, *, zigtoolchaininfo, settings, root_module):
         if option in ("-fno-llvm", "-flibllvm", "-flld", "-fno-PIC", "-target", "-fsanitize-thread", "-ffuzz", "--debug-rt") or option.startswith(("-ofmt=", "-flto", "-femit-", "-fno-emit-", "-O", "--verbose-llvm-", "-fsanitize-coverage", "--debug-rt=")):
             fail("C/C++ toolchain code generation cannot be combined with Zig option '{}'.".format(option))
 
+def _validate_command_line(command_line):
+    for flag in command_line:
+        if flag.startswith(("-fsanitize=", "-fsanitize-coverage=", "-fprofile-", "-fcoverage-")) or flag in ("--coverage", "-emit-llvm", "-S", "-E"):
+            fail("Zig C/C++ toolchain code generation does not support C/C++ option '{}'.".format(flag))
+
 def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mode, arch):
     """Register a native Clang compilation in the C/C++ compile execution group.
 
@@ -52,64 +55,35 @@ def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mod
         feature_configuration: Native compilation features, with ThinLTO disabled.
         mode: Zig optimization mode.
         arch: Zig target architecture.
+
+    Returns:
+        CcCompilationOutputs containing the native object.
     """
     if "clang" not in cc_toolchain.compiler:
         fail("Zig C/C++ toolchain code generation requires Clang, got '{}'.".format(cc_toolchain.compiler))
 
-    flags = ctx.fragments.cpp.copts + ctx.fragments.cpp.conlyopts
-    variables = cc_common.create_compile_variables(
-        cc_toolchain = cc_toolchain,
-        feature_configuration = feature_configuration,
-        source_file = raw.path,
-        output_file = output.path,
-        use_pic = True,
-        user_compile_flags = flags + ["-x", "ir"],
-    )
-    action = ACTION_NAMES.c_compile
-    command_line = cc_common.get_memory_inefficient_command_line(
-        feature_configuration = feature_configuration,
-        action_name = action,
-        variables = variables,
-    )
-    for flag in command_line:
-        if flag.startswith(("-fsanitize=", "-fsanitize-coverage=", "-fprofile-", "-fcoverage-")) or flag in ("--coverage", "-emit-llvm", "-S", "-E"):
-            fail("Zig C/C++ toolchain code generation does not support C/C++ option '{}'.".format(flag))
-    args = ctx.actions.args()
-    args.add_all(command_line)
-
     # Even when C/C++ dependencies use LTO, this helper promises a native object.
     # Zig emits PIC IR on the C/C++ link path; select the matching target machine.
-    args.add_all([_OPTIMIZATION[mode], "-fno-lto", "-fPIC"])
+    flags = [_OPTIMIZATION[mode], "-fno-lto", "-fPIC"]
 
     # Preserve function merging in optimized builds.
     if mode != "debug":
-        args.add_all(["-Xclang", "-fmerge-functions"])
+        flags.extend(["-Xclang", "-fmerge-functions"])
     if arch in ("riscv32", "riscv64"):
-        args.add_all(["-mllvm", "-enable-machine-outliner=never"])
-    args.add_all(["-Wno-override-module", "-Wno-unused-command-line-argument"])
-    ctx.actions.run(
-        executable = cc_common.get_tool_for_action(
-            feature_configuration = feature_configuration,
-            action_name = action,
-        ),
-        arguments = [args],
-        inputs = [raw],
-        tools = cc_toolchain.all_files,
-        outputs = [output],
-        env = cc_common.get_environment_variables(
-            feature_configuration = feature_configuration,
-            action_name = action,
-            variables = variables,
-        ),
-        execution_requirements = {
-            requirement: ""
-            for requirement in cc_common.get_execution_requirements(
-                feature_configuration = feature_configuration,
-                action_name = action,
-            )
-        } | {tag: "" for tag in ctx.attr.tags},
+        flags.extend(["-mllvm", "-enable-machine-outliner=never"])
+    return cc_common_ext.llvm_ir_compile(
+        actions = ctx.actions,
+        feature_configuration = feature_configuration,
+        cc_toolchain = cc_toolchain,
+        src = raw,
+        name = ctx.label.name,
+        use_pic = True,
         exec_group = "cpp_compile",
-        toolchain = CC_TOOLCHAIN_TYPE,
+        output = output,
+        user_compile_flags = ctx.fragments.cpp.copts + ctx.fragments.cpp.conlyopts,
+        additional_compile_flags = flags,
+        validate_command_line = _validate_command_line,
+        execution_requirements = {tag: "" for tag in ctx.attr.tags},
         mnemonic = "ZigClangCompile",
         progress_message = "Generating Zig native object %{output}",
     )

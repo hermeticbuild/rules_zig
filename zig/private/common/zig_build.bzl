@@ -826,21 +826,20 @@ def zig_build_impl(ctx, *, kind):
                 feature_configuration = feature_configuration,
                 mode = settings.mode,
             )
+        elif cc_codegen:
+            object_file = ctx.actions.declare_file(ctx.label.name + _object_extension(zigtargetinfo.triple.os))
+            compilation_outputs = zig_cc_codegen(
+                ctx,
+                raw = compile_bin_output,
+                output = object_file,
+                cc_toolchain = codegen_toolchain,
+                feature_configuration = codegen_features,
+                mode = settings.mode,
+                arch = zigtargetinfo.triple.arch,
+            )
         else:
-            object_file = compile_bin_output
-            if cc_codegen:
-                object_file = ctx.actions.declare_file(ctx.label.name + _object_extension(zigtargetinfo.triple.os))
-                zig_cc_codegen(
-                    ctx,
-                    raw = compile_bin_output,
-                    output = object_file,
-                    cc_toolchain = codegen_toolchain,
-                    feature_configuration = codegen_features,
-                    mode = settings.mode,
-                    arch = zigtargetinfo.triple.arch,
-                )
             # The same PIC object can be used for either C/C++ link mode.
-            objects = depset([object_file])
+            objects = depset([compile_bin_output])
             compilation_outputs = cc_common.create_compilation_outputs(
                 objects = objects,
                 pic_objects = objects,
@@ -907,7 +906,7 @@ def zig_build_impl(ctx, *, kind):
                 **zig_build_kwargs
             )
             if cc_codegen:
-                zig_cc_codegen(
+                runtime_outputs = zig_cc_codegen(
                     ctx,
                     raw = runtime_output,
                     output = compiler_rt,
@@ -916,14 +915,16 @@ def zig_build_impl(ctx, *, kind):
                     mode = "release_small" if runtime_release_small else "release_fast",
                     arch = zigtargetinfo.triple.arch,
                 )
-            runtime_objects = depset([compiler_rt])
+            else:
+                runtime_objects = depset([compiler_rt])
+                runtime_outputs = cc_common.create_compilation_outputs(
+                    objects = runtime_objects,
+                    pic_objects = runtime_objects,
+                )
             compilation_outputs = cc_common.merge_compilation_outputs(
                 compilation_outputs = [
                     compilation_outputs,
-                    cc_common.create_compilation_outputs(
-                        objects = runtime_objects,
-                        pic_objects = runtime_objects,
-                    ),
+                    runtime_outputs,
                 ],
             )
 

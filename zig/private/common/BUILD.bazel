@@ -57,10 +57,8 @@ bzl_library(
     srcs = ["cc_codegen.bzl"],
     visibility = ["//zig:__subpackages__"],
     deps = [
+        "cc_common",
         ":semver",
-        "@rules_cc//cc:action_names.bzl",
-        "@rules_cc//cc:find_cc_toolchain_bzl",
-        "@rules_cc//cc/common",
     ],
 )
 
