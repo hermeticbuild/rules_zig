@@ -7,16 +7,16 @@ load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 def _thin_lto_prelink(
         *,
         actions,
-        name,
-        raw,
-        cc_toolchain,
         feature_configuration,
-        user_compile_flags,
+        cc_toolchain,
+        src,
+        name,
         use_pic,
         exec_group,
-        execution_requirements,
-        mnemonic,
-        progress_message):
+        user_compile_flags = [],
+        execution_requirements = {},
+        mnemonic = "CcThinLTOPrelink",
+        progress_message = "Preparing ThinLTO bitcode %{label}"):
     """Prepare LLVM IR for rules_cc's ThinLTO indexing and backend actions.
 
     Clang runs the prelink optimization pipeline and emits full bitcode with
@@ -24,13 +24,13 @@ def _thin_lto_prelink(
 
     Args:
         actions: Actions factory used to declare outputs and register compilation.
-        name: Output basename, without the object extension.
-        raw: Frontend LLVM bitcode input.
-        cc_toolchain: Resolved Clang C/C++ toolchain.
         feature_configuration: C/C++ features with ThinLTO enabled.
-        user_compile_flags: Compilation flags also passed to ThinLTO backends.
+        cc_toolchain: Resolved Clang C/C++ toolchain.
+        src: Frontend LLVM bitcode input.
+        name: Output basename, without the object extension.
         use_pic: Whether to compile position-independent code.
         exec_group: Execution group containing the C/C++ toolchain.
+        user_compile_flags: Compilation flags also passed to ThinLTO backends.
         execution_requirements: Requirements added to those from the toolchain.
         mnemonic: Action mnemonic.
         progress_message: Action progress message.
@@ -51,7 +51,7 @@ def _thin_lto_prelink(
     variables = cc_common.create_compile_variables(
         cc_toolchain = cc_toolchain,
         feature_configuration = feature_configuration,
-        source_file = raw.path,
+        source_file = src.path,
         output_file = full.path,
         use_pic = use_pic,
         user_compile_flags = user_compile_flags + ["-x", "ir"],
@@ -75,7 +75,7 @@ def _thin_lto_prelink(
             action_name = action,
         ),
         arguments = [args],
-        inputs = [raw],
+        inputs = [src],
         tools = cc_toolchain.all_files,
         outputs = [full, minimized] if minimized else [full],
         env = cc_common.get_environment_variables(

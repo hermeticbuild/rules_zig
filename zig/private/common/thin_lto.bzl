@@ -52,14 +52,14 @@ def zig_thin_lto_prelink(ctx, *, raw, cc_toolchain, feature_configuration, mode)
     """
     return cc_common_ext.thin_lto_prelink(
         actions = ctx.actions,
-        name = ctx.label.name,
-        raw = raw,
-        cc_toolchain = cc_toolchain,
         feature_configuration = feature_configuration,
-        user_compile_flags = ctx.fragments.cpp.copts + ctx.fragments.cpp.conlyopts + [_OPTIMIZATION[mode]],
+        cc_toolchain = cc_toolchain,
+        src = raw,
+        name = ctx.label.name,
         use_pic = True,
-        execution_requirements = {tag: "" for tag in ctx.attr.tags},
         exec_group = "cpp_link",
+        user_compile_flags = ctx.fragments.cpp.copts + ctx.fragments.cpp.conlyopts + [_OPTIMIZATION[mode]],
+        execution_requirements = {tag: "" for tag in ctx.attr.tags},
         mnemonic = "ZigThinLTOPrepare",
         progress_message = "Preparing Zig ThinLTO bitcode %{label}",
     )
