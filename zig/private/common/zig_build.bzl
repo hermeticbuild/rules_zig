@@ -367,9 +367,6 @@ def zig_build_impl(ctx, *, kind):
         feature_configuration = feature_configuration,
         feature_name = "thin_lto",
     )
-    if not thin_lto and "thin_lto" in ctx.features and "thin_lto" not in ctx.disabled_features:
-        fail("Zig ThinLTO requires a C/C++ toolchain that enables the thin_lto feature.")
-
     use_cc_common_link = (settings.use_cc_common_link or thin_lto) and kind != "zig_static_library"
     build_object = use_cc_common_link or thin_lto
 
