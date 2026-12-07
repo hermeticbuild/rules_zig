@@ -44,7 +44,6 @@ bzl_library(
         "//zig/private/providers:zig_settings_info",
         "//zig/private/providers:zig_target_info",
         "//zig/private/providers:zig_toolchain_info",
-        "@bazel_features//:features",
         "@build_bazel_rules_android//:cc_common_link.bzl",
         "@rules_cc//cc:find_cc_toolchain_bzl",
         "@rules_cc//cc/common",
@@ -67,7 +66,10 @@ bzl_library(
     name = "thin_lto",
     srcs = ["thin_lto.bzl"],
     visibility = ["//zig:__subpackages__"],
-    deps = ["cc_common"],
+    deps = [
+        "cc_common",
+        "@bazel_features//:features",
+    ],
 )
 
 bzl_library(

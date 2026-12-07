@@ -1,6 +1,5 @@
 """Common implementation of the zig_binary|library|test rules."""
 
-load("@bazel_features//:features.bzl", "bazel_features")
 load("@bazel_skylib//lib:paths.bzl", "paths")
 load("@build_bazel_rules_android//:cc_common_link.bzl", "cc_common_link")
 load("@rules_cc//cc:find_cc_toolchain.bzl", "use_cc_toolchain")
@@ -368,9 +367,6 @@ def zig_build_impl(ctx, *, kind):
         feature_configuration = feature_configuration,
         feature_name = "thin_lto",
     )
-    if thin_lto and not bazel_features.cc.cc_common_is_in_rules_cc:
-        fail("Zig ThinLTO requires Bazel 9 or newer for rules_cc's LTO APIs.")
-
     use_cc_common_link = (settings.use_cc_common_link or thin_lto) and kind != "zig_static_library"
     build_object = use_cc_common_link or thin_lto
 

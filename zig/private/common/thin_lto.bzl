@@ -1,5 +1,6 @@
 """Prepare a Zig compilation unit for the C/C++ toolchain's ThinLTO link."""
 
+load("@bazel_features//:features.bzl", "bazel_features")
 load(":cc_common.bzl", "cc_common_ext")
 
 _OPTIMIZATION = {
@@ -18,6 +19,8 @@ def zig_thin_lto_validate(ctx, *, zigtoolchaininfo, settings, root_module):
         settings: Active Zig build settings.
         root_module: Root Zig module and its transitive module specifications.
     """
+    if not bazel_features.cc.cc_common_is_in_rules_cc:
+        fail("Zig ThinLTO requires Bazel 9 or newer for rules_cc's LTO APIs.")
     if zigtoolchaininfo.zig_version != "0.17.1":
         fail("ThinLTO currently requires Zig 0.17.1.")
     if ctx.attr.csrcs or ctx.attr.copts:
