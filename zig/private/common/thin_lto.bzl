@@ -31,13 +31,13 @@ def zig_thin_lto_validate(ctx, *, zigtoolchaininfo, settings, root_module):
     if ctx.file.linker_script or ctx.attr.emit_asm:
         fail("ThinLTO does not support linker_script or auxiliary assembly output.")
 
-    # These flags would change the raw output, optimization, or target that
-    # the preparation action expects. The first settings arguments set -O.
-    options = list(settings.args[2:])
+    # These flags would change the raw output or target that the preparation
+    # action expects.
+    options = list(settings.args)
     for module in [root_module.module_context] + root_module.transitive_module_contexts.to_list():
         options.extend(module.zigopts)
     for option in options:
-        if option in ("-fno-llvm", "-flibllvm", "-flld", "-fno-PIC", "-target") or option.startswith(("-ofmt=", "-flto", "-femit-", "-fno-emit-", "-O", "--verbose-llvm-bc")):
+        if option in ("-fno-llvm", "-flibllvm", "-flld", "-fno-PIC", "-target") or option.startswith(("-ofmt=", "-flto", "-femit-", "-fno-emit-", "--verbose-llvm-bc")):
             fail("ThinLTO cannot be combined with Zig option '{}'.".format(option))
 
 def zig_thin_lto_prelink(ctx, *, raw, cc_toolchain, feature_configuration, mode):
