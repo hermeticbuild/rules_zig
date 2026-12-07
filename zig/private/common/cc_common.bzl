@@ -16,7 +16,6 @@ def _llvm_ir_compile(
         output = None,
         user_compile_flags = [],
         additional_compile_flags = [],
-        validate_command_line = None,
         execution_requirements = {},
         mnemonic = "LlvmIrCompile",
         progress_message = "Compiling LLVM IR %{label}"):
@@ -38,8 +37,6 @@ def _llvm_ir_compile(
         user_compile_flags: Compilation flags also passed to ThinLTO backends.
         additional_compile_flags: Flags appended after the toolchain command line
             and also passed to ThinLTO backends.
-        validate_command_line: Optional function validating the expanded toolchain
-            command line before the additional flags are appended.
         execution_requirements: Requirements added to those from the toolchain.
         mnemonic: Action mnemonic.
         progress_message: Action progress message.
@@ -74,8 +71,6 @@ def _llvm_ir_compile(
         action_name = action,
         variables = variables,
     )
-    if validate_command_line:
-        validate_command_line(command_line)
     args = actions.args()
     args.add_all(command_line)
     args.add_all(additional_compile_flags)
