@@ -169,12 +169,12 @@ COMMON_EMIT_ATTRS = {
         default = False,
     ),
     "emit_llvm_ir": attr.bool(
-        doc = "Emit the LLVM IR in the `llvm_ir` output group.",
+        doc = "Emit the LLVM IR in the `llvm_ir` output group. With ThinLTO, this is raw Zig IR before Clang optimization.",
         mandatory = False,
         default = False,
     ),
     "emit_llvm_bc": attr.bool(
-        doc = "Emit the LLVM bytecode in the `llvm_bc` output group.",
+        doc = "Emit the LLVM bytecode in the `llvm_bc` output group. With ThinLTO, this is raw Zig bitcode before Clang optimization.",
         mandatory = False,
         default = False,
     ),
