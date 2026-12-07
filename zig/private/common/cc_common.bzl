@@ -19,15 +19,15 @@ def _llvm_ir_compile(
         progress_message = "Compiling LLVM IR %{label}"):
     """Compile LLVM IR using the C/C++ toolchain.
 
-    Currently requires ThinLTO. Clang runs the prelink optimization pipeline
-    and emits full bitcode with summaries, plus matching minimized bitcode
-    when requested.
+    The toolchain and compilation flags select native or bitcode output.
+    With the thin_lto feature, also emit indexing bitcode when requested and
+    register the object for rules_cc's ThinLTO indexing and backend actions.
 
     Args:
         actions: Actions factory used to declare outputs and register compilation.
-        feature_configuration: C/C++ features with ThinLTO enabled.
+        feature_configuration: C/C++ features active for this compilation.
         cc_toolchain: Resolved Clang C/C++ toolchain.
-        src: Frontend LLVM bitcode input.
+        src: Frontend LLVM IR input.
         name: Output basename, without the object extension.
         use_pic: Whether to compile position-independent code.
         exec_group: Execution group containing the C/C++ toolchain.
@@ -37,16 +37,15 @@ def _llvm_ir_compile(
         progress_message: Action progress message.
 
     Returns:
-        CcCompilationOutputs containing the object and its LTO metadata.
+        CcCompilationOutputs containing the object and, with thin_lto, its LTO metadata.
         PIC objects are also available for non-PIC links.
     """
-    if not cc_common.is_enabled(feature_configuration = feature_configuration, feature_name = "thin_lto"):
-        fail("LLVM IR compilation currently requires the thin_lto feature.")
+    thin_lto = cc_common.is_enabled(feature_configuration = feature_configuration, feature_name = "thin_lto")
     if "clang" not in cc_toolchain.compiler:
-        fail("ThinLTO requires a Clang C/C++ toolchain, got '{}'.".format(cc_toolchain.compiler))
+        fail("LLVM IR compilation requires a Clang C/C++ toolchain, got '{}'.".format(cc_toolchain.compiler))
 
     full = actions.declare_file(name + ".o")
-    use_minimized_bitcode = not cc_common.is_enabled(
+    use_minimized_bitcode = thin_lto and not cc_common.is_enabled(
         feature_configuration = feature_configuration,
         feature_name = "no_use_lto_indexing_bitcode_file",
     )
@@ -100,12 +99,15 @@ def _llvm_ir_compile(
         progress_message = progress_message,
     )
     objects = depset([full])
+    compilation_kwargs = {}
+    if thin_lto:
+        compilation_kwargs["lto_compilation_context"] = cc_common.create_lto_compilation_context(objects = {
+            full: (minimized, user_compile_flags),
+        })
     return cc_common.create_compilation_outputs(
         objects = objects,
         pic_objects = objects if use_pic else depset(),
-        lto_compilation_context = cc_common.create_lto_compilation_context(objects = {
-            full: (minimized, user_compile_flags),
-        }),
+        **compilation_kwargs
     )
 
 cc_common_ext = struct(
