@@ -35,11 +35,6 @@ def zig_cc_codegen_validate(ctx, *, zigtoolchaininfo, settings, root_module):
         if option in ("-fno-llvm", "-flibllvm", "-flld", "-fno-PIC", "-target", "-fsanitize-thread", "-ffuzz", "--debug-rt") or option.startswith(("-ofmt=", "-flto", "-femit-", "-fno-emit-", "-O", "--verbose-llvm-", "-fsanitize-coverage", "--debug-rt=")):
             fail("C/C++ toolchain code generation cannot be combined with Zig option '{}'.".format(option))
 
-def _validate_command_line(command_line):
-    for flag in command_line:
-        if flag.startswith(("-fsanitize=", "-fsanitize-coverage=", "-fprofile-", "-fcoverage-")) or flag in ("--coverage", "-emit-llvm", "-S", "-E"):
-            fail("Zig C/C++ toolchain code generation does not support C/C++ option '{}'.".format(flag))
-
 def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mode, arch):
     """Register a native Clang compilation in the C/C++ compile execution group.
 
@@ -82,7 +77,6 @@ def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mod
         output = output,
         user_compile_flags = ctx.fragments.cpp.copts + ctx.fragments.cpp.conlyopts,
         additional_compile_flags = flags,
-        validate_command_line = _validate_command_line,
         execution_requirements = {tag: "" for tag in ctx.attr.tags},
         mnemonic = "ZigClangCompile",
         progress_message = "Generating Zig native object %{output}",
