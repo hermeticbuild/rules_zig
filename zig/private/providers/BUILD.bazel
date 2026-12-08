@@ -6,7 +6,8 @@ bzl_library(
     visibility = ["//zig:__subpackages__"],
     deps = [
         "//zig/private:cc_helper",
-        "@rules_cc//cc/common",
+        "@rules_cc//cc/common:cc_common",
+        "@rules_cc//cc/common:cc_info",
         "@rules_cc//cc/private/rules_impl:objc_common",  # keep
     ],
 )

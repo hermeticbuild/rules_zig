@@ -45,8 +45,10 @@ bzl_library(
         "//zig/private/providers:zig_target_info",
         "//zig/private/providers:zig_toolchain_info",
         "@build_bazel_rules_android//:cc_common_link.bzl",
-        "@rules_cc//cc:find_cc_toolchain_bzl",
-        "@rules_cc//cc/common",
+        "@rules_cc//cc:find_cc_toolchain",
+        "@rules_cc//cc/common:cc_common",
+        "@rules_cc//cc/common:cc_helper",
+        "@rules_cc//cc/common:cc_info",
         "@rules_cc//cc/private/rules_impl:objc_common",  # keep
     ],
 )
@@ -132,8 +134,9 @@ bzl_library(
         "//zig/private/providers:zig_module_info",
         "//zig/private/providers:zig_toolchain_info",
         "@apple_support//lib:apple_support",
-        "@rules_cc//cc:action_names.bzl",
-        "@rules_cc//cc/common",
+        "@rules_cc//cc:action_names",
+        "@rules_cc//cc/common:cc_common",
+        "@rules_cc//cc/common:cc_info",
         "@rules_cc//cc/private/rules_impl:objc_common",  # keep
     ],
 )

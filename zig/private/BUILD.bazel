@@ -126,7 +126,8 @@ bzl_library(
     srcs = ["cc_helper.bzl"],
     visibility = ["//zig:__subpackages__"],
     deps = [
-        "@rules_cc//cc/common",
+        "@rules_cc//cc/common:cc_common",
+        "@rules_cc//cc/common:cc_info",
     ],
 )
 
@@ -135,7 +136,8 @@ bzl_library(
     srcs = ["cc_linkopts.bzl"],
     visibility = ["//zig:__subpackages__"],
     deps = [
-        "@rules_cc//cc/common",
+        "@rules_cc//cc/common:cc_common",
+        "@rules_cc//cc/common:cc_info",
     ],
 )
 
@@ -145,7 +147,8 @@ bzl_library(
     visibility = ["//zig:__subpackages__"],
     deps = [
         "//zig/private/providers:zig_toolchain_info",
-        "@rules_cc//cc/common",
+        "@rules_cc//cc/common:cc_common",
+        "@rules_cc//cc/common:cc_info",
     ],
 )
 
