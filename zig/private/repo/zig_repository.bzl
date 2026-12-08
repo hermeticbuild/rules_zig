@@ -115,9 +115,12 @@ zig_toolchain(
 
     download = repository_ctx.download_and_extract(**download_args)
 
-    integrity_override = {} if integrity else {"integrity": download.integrity}
+    if integrity:
+        return repository_ctx.repo_metadata(reproducible = True)
 
-    return update_attrs(repository_ctx.attr, ATTRS.keys(), integrity_override)
+    return repository_ctx.repo_metadata(
+        attrs_for_reproducibility = update_attrs(repository_ctx.attr, ATTRS.keys(), {"integrity": download.integrity}),
+    )
 
 zig_repository = repository_rule(
     _zig_repository_impl,
