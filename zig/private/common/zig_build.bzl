@@ -825,6 +825,7 @@ def zig_build_impl(ctx, *, kind):
                 cc_toolchain = cc_toolchain,
                 feature_configuration = feature_configuration,
                 mode = settings.mode,
+                arch = zigtargetinfo.triple.arch,
             )
         elif cc_codegen:
             object_file = ctx.actions.declare_file(ctx.label.name + _object_extension(zigtargetinfo.triple.os))
