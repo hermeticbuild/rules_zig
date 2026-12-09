@@ -12,7 +12,7 @@ load(
     "bazel_builtin_module",
     BAZEL_BUILTIN_ATTRS = "ATTRS",
 )
-load("//zig/private/common:cc_codegen.bzl", "zig_cc_codegen", "zig_cc_codegen_validate")
+load("//zig/private/common:cc_codegen.bzl", "zig_cc_codegen", "zig_cc_codegen_validate", "zig_llvm_machine_flags")
 load("//zig/private/common:cdeps.bzl", "zig_cdeps_libc_flags", "zig_cdeps_libcxx_flags", "zig_cdeps_linker_inputs")
 load("//zig/private/common:csrcs.bzl", "zig_csrcs")
 load("//zig/private/common:data.bzl", "zig_collect_data", "zig_create_runfiles")
@@ -825,6 +825,7 @@ def zig_build_impl(ctx, *, kind):
                 cc_toolchain = cc_toolchain,
                 feature_configuration = feature_configuration,
                 mode = settings.mode,
+                backend_flags = zig_llvm_machine_flags(zigtargetinfo.triple.arch),
             )
         elif cc_codegen:
             object_file = ctx.actions.declare_file(ctx.label.name + _object_extension(zigtargetinfo.triple.os))

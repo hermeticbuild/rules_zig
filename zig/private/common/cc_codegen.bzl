@@ -42,6 +42,18 @@ def zig_cc_codegen_validate(ctx, *, zigtoolchaininfo, settings, root_module):
         if option in ("-fno-llvm", "-flibllvm", "-flld", "-fno-PIC", "-target", "-ffuzz", "--debug-rt") or option.startswith(("-ofmt=", "-flto", "-femit-", "-fno-emit-", "--verbose-llvm-", "--debug-rt=")):
             fail("C/C++ toolchain code generation cannot be combined with Zig option '{}'.".format(option))
 
+def zig_llvm_machine_flags(arch):
+    """Return Zig target-machine options for native and ThinLTO backend actions."""
+
+    # Match Zig's RISC-V workaround for machine-outliner miscompilations in its
+    # standard-library tests. This target-machine setting is not carried by raw
+    # bitcode, so apply it when Clang emits machine code for either endianness.
+    # https://codeberg.org/ziglang/zig/src/tag/0.17.1/src/codegen/llvm.zig#L649
+    # https://codeberg.org/ziglang/zig/src/tag/0.17.1/lib/std/Target.zig#L1582-L1598
+    if arch in ("riscv32", "riscv32be", "riscv64", "riscv64be"):
+        return ["-mllvm", "-enable-machine-outliner=never"]
+    return []
+
 def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mode, arch, user_compile_flags = []):
     """Register a Clang compilation in the C/C++ compile execution group.
 
@@ -88,13 +100,7 @@ def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mod
         # https://codeberg.org/ziglang/zig/src/tag/0.17.1/src/zig_llvm.cpp#L328-L330
         flags.append("-fdebug-info-for-profiling")
 
-    # Match Zig's RISC-V workaround for machine-outliner miscompilations in its
-    # standard-library tests. This target-machine setting is not carried by raw
-    # bitcode, so apply it when Clang emits machine code for either endianness.
-    # https://codeberg.org/ziglang/zig/src/tag/0.17.1/src/codegen/llvm.zig#L649
-    # https://codeberg.org/ziglang/zig/src/tag/0.17.1/lib/std/Target.zig#L1582-L1598
-    if arch in ("riscv32", "riscv32be", "riscv64", "riscv64be"):
-        flags.extend(["-mllvm", "-enable-machine-outliner=never"])
+    flags.extend(zig_llvm_machine_flags(arch))
     return cc_common_ext.llvm_ir_compile(
         actions = ctx.actions,
         feature_configuration = feature_configuration,
