@@ -3,6 +3,10 @@
 load(":cc_common.bzl", "cc_common_ext")
 load(":semver.bzl", "semver")
 
+# Match Zig's LLVM IR pipeline for each mode. For ReleaseSmall, -Oz selects
+# Zig's size pipeline even though Clang chooses its own machine optimization level.
+# https://codeberg.org/ziglang/zig/src/tag/0.17.1/src/zig_llvm.cpp#L370-L378
+# https://github.com/llvm/llvm-project/blob/llvmorg-22.1.8/clang/lib/CodeGen/BackendUtil.cpp#L618-L625
 _OPTIMIZATION = {
     "debug": "-O0",
     "release_safe": "-O3",
