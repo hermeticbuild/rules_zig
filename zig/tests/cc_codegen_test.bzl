@@ -36,14 +36,28 @@ def _pipeline_test_impl(ctx):
             asserts.equals(env, 1, len(consumers))
             if consumers:
                 action = consumers[0]
-                asserts.true(env, "-fno-lto" in action.argv)
+                asserts.equals(env, frontend == runtime, "-fno-lto" in action.argv)
+                if ctx.attr.lto:
+                    asserts.true(env, "-flto=" + ctx.attr.lto in action.argv)
+                    if frontend == runtime:
+                        asserts.true(env, action.argv.index("-fno-lto") > action.argv.index("-flto=" + ctx.attr.lto))
                 asserts.false(env, "-fno-vectorize" in action.argv)
                 asserts.true(env, action.outputs.to_list()[0] in link.inputs.to_list())
         asserts.true(env, "-lc" in emit.argv)
         asserts.true(env, "-lc" in runtime.argv)
+        if ctx.attr.lto:
+            asserts.true(env, "-flto=" + ctx.attr.lto in link.argv)
     return analysistest.end(env)
 
-_pipeline_test = analysistest.make(_pipeline_test_impl, config_settings = _SETTINGS)
+_pipeline_test = analysistest.make(_pipeline_test_impl, attrs = {"lto": attr.string()}, config_settings = _SETTINGS)
+_linker_full_lto_test = analysistest.make(_pipeline_test_impl, attrs = {"lto": attr.string(default = "full")}, config_settings = _SETTINGS | {
+    "//command_line_option:copt": ["-flto=full"],
+    "//command_line_option:linkopt": ["-flto=full"],
+})
+_linker_thin_lto_test = analysistest.make(_pipeline_test_impl, attrs = {"lto": attr.string(default = "thin")}, config_settings = _SETTINGS | {
+    "//command_line_option:copt": ["-flto=thin"],
+    "//command_line_option:linkopt": ["-flto=thin"],
+})
 
 def _instrumentation_test_impl(ctx):
     env = analysistest.begin(ctx)
@@ -133,6 +147,8 @@ def cc_codegen_test_suite(name):
     tests = []
     for suffix, test_rule, target, attrs in [
         ("binary", _pipeline_test, "//zig/tests/simple-binary:binary", {}),
+        ("linker_full_lto", _linker_full_lto_test, "//zig/tests/simple-binary:binary", {}),
+        ("linker_thin_lto", _linker_thin_lto_test, "//zig/tests/simple-binary:binary", {}),
         ("instrumentation", _instrumentation_test, "//zig/tests/simple-binary:binary", {}),
         ("test", _pipeline_test, "//zig/tests/simple-test:test", {}),
         ("shared", _pipeline_test, "//zig/tests/simple-shared-library:shared", {}),

@@ -1,4 +1,4 @@
-"""Generate native objects from Zig IR using the resolved C/C++ toolchain."""
+"""Compile Zig IR using the resolved C/C++ toolchain."""
 
 load(":cc_common.bzl", "cc_common_ext")
 load(":semver.bzl", "semver")
@@ -35,8 +35,8 @@ def zig_cc_codegen_validate(ctx, *, zigtoolchaininfo, settings, root_module):
         if option in ("-fno-llvm", "-flibllvm", "-flld", "-fno-PIC", "-target", "-ffuzz", "--debug-rt") or option.startswith(("-ofmt=", "-flto", "-femit-", "-fno-emit-", "-O", "--verbose-llvm-", "--debug-rt=")):
             fail("C/C++ toolchain code generation cannot be combined with Zig option '{}'.".format(option))
 
-def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mode, arch):
-    """Register a native Clang compilation in the C/C++ compile execution group.
+def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mode, arch, user_compile_flags = []):
+    """Register a Clang compilation in the C/C++ compile execution group.
 
     Compiler/IR compatibility and target alignment belong to the caller. This
     uses the toolchain's C action configuration, not cc_common.compile, whose
@@ -45,21 +45,21 @@ def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mod
     Args:
         ctx: Zig rule context.
         raw: Raw bitcode input.
-        output: Declared native object output.
+        output: Declared object output, native or bitcode according to the C/C++ flags.
         cc_toolchain: C/C++ toolchain from the cpp_compile execution group.
-        feature_configuration: Native compilation features, with ThinLTO disabled.
+        feature_configuration: Compilation features, with distributed ThinLTO disabled.
         mode: Zig optimization mode.
         arch: Zig target architecture.
+        user_compile_flags: Additional caller flags, after the C/C++ configuration flags.
 
     Returns:
-        CcCompilationOutputs containing the native object.
+        CcCompilationOutputs containing the native or bitcode object.
     """
     if "clang" not in cc_toolchain.compiler:
         fail("Zig C/C++ toolchain code generation requires Clang, got '{}'.".format(cc_toolchain.compiler))
 
-    # Even when C/C++ dependencies use LTO, this helper promises a native object.
     # Zig emits PIC IR on the C/C++ link path; select the matching target machine.
-    flags = [_OPTIMIZATION[mode], "-fno-lto", "-fPIC"]
+    flags = [_OPTIMIZATION[mode], "-fPIC"]
 
     # Preserve function merging in optimized builds.
     if mode != "debug":
@@ -75,8 +75,8 @@ def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mod
         use_pic = True,
         exec_group = "cpp_compile",
         output = output,
-        user_compile_flags = ctx.fragments.cpp.copts + ctx.fragments.cpp.conlyopts + flags,
+        user_compile_flags = ctx.fragments.cpp.copts + ctx.fragments.cpp.conlyopts + flags + user_compile_flags,
         execution_requirements = {tag: "" for tag in ctx.attr.tags},
         mnemonic = "ZigClangCompile",
-        progress_message = "Generating Zig native object %{output}",
+        progress_message = "Compiling Zig LLVM IR %{output}",
     )

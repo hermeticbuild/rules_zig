@@ -159,7 +159,7 @@ corresponding `host_use_cc_toolchain_codegen` setting controls tools built for e
 Both default to false and are also available on `zig_configure*` rules.
 
 Zig 0.17.1 or later emits raw LLVM bitcode without using libLLVM. Clang then
-optimizes it and produces a native object in the `cpp_compile` execution group,
+optimizes it and produces an object in the `cpp_compile` execution group,
 independently of the Zig SDK's execution constraints. The separate Zig compiler
 runtime follows the same route. Binaries, tests and shared libraries use the
 C/C++ link and libc; static libraries use the C/C++ archiver and preserve their
@@ -182,10 +182,14 @@ ThreadSanitizer and trace-pc-guard coverage require configuring both Zig's
 instrumentation options and the C/C++ toolchain's corresponding passes and
 runtimes. Zig options are not translated into C/C++ sanitizer flags.
 
-With `thin_lto`, the main module keeps the existing ThinLTO path and compiler-rt
-remains native. Explicit Zig full LTO is unsupported with this setting; ordinary
-full-LTO configurations remain unchanged when it is disabled. The native route
-supports Bazel 8 and does not require the private ThinLTO providers.
+Without the `thin_lto` feature, matching C/C++ compile and link options such as
+`--copt=-flto=full --linkopt=-flto=full` select linker-managed LTO. Use
+`-flto=thin` for linker-managed ThinLTO. Configure LTO through the C/C++ toolchain
+or options, not Zig's `-flto` option.
+
+With `thin_lto`, the main module keeps the existing distributed ThinLTO path.
+The separate compiler-rt remains native in all modes. Codegen without that
+feature supports Bazel 8 and does not require the private ThinLTO providers.
 
 This setting avoids libLLVM in the selected Zig code-generation actions. It
 does not change SDK construction or C translation, or imply an LLVM-free SDK.
