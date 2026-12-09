@@ -78,9 +78,10 @@ def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mod
 
     # Match Zig's RISC-V workaround for machine-outliner miscompilations in its
     # standard-library tests. This target-machine setting is not carried by raw
-    # bitcode, so apply it when Clang performs code generation as well.
+    # bitcode, so apply it when Clang emits machine code for either endianness.
     # https://codeberg.org/ziglang/zig/src/tag/0.17.1/src/codegen/llvm.zig#L649
-    if arch in ("riscv32", "riscv64"):
+    # https://codeberg.org/ziglang/zig/src/tag/0.17.1/lib/std/Target.zig#L1582-L1598
+    if arch in ("riscv32", "riscv32be", "riscv64", "riscv64be"):
         flags.extend(["-mllvm", "-enable-machine-outliner=never"])
     return cc_common_ext.llvm_ir_compile(
         actions = ctx.actions,
