@@ -1,6 +1,7 @@
 """Prepare a Zig compilation unit for the C/C++ toolchain's ThinLTO link."""
 
 load("@bazel_features//:features.bzl", "bazel_features")
+load(":cc_codegen.bzl", "zig_llvm_machine_flags")
 load(":cc_common.bzl", "cc_common_ext")
 load(":semver.bzl", "semver")
 
@@ -41,7 +42,7 @@ def zig_thin_lto_validate(ctx, *, zigtoolchaininfo, settings, root_module):
         if option in ("-fno-llvm", "-flibllvm", "-flld", "-fno-PIC", "-target") or option.startswith(("-ofmt=", "-flto", "-femit-", "-fno-emit-", "--verbose-llvm-bc")):
             fail("ThinLTO cannot be combined with Zig option '{}'.".format(option))
 
-def zig_thin_lto_prelink(ctx, *, raw, cc_toolchain, feature_configuration, mode, backend_flags):
+def zig_thin_lto_prelink(ctx, *, raw, cc_toolchain, feature_configuration, mode):
     """Prepare raw bitcode for rules_cc's indexing and backend actions.
 
     Zig's raw bitcode has no ThinLTO summaries. Delegate prelink optimization
@@ -53,11 +54,11 @@ def zig_thin_lto_prelink(ctx, *, raw, cc_toolchain, feature_configuration, mode,
         cc_toolchain: Resolved C/C++ toolchain for the cpp_link execution group.
         feature_configuration: C/C++ features active for this target.
         mode: Active Zig optimization mode.
-        backend_flags: Target-machine flags carried to the backend for this Zig object.
 
     Returns:
         CcCompilationOutputs containing the bitcode object and its LTO metadata.
     """
+    arch = ctx.toolchains["//zig/target:toolchain_type"].zigtargetinfo.triple.arch
     return cc_common_ext.llvm_ir_compile(
         actions = ctx.actions,
         feature_configuration = feature_configuration,
@@ -66,7 +67,7 @@ def zig_thin_lto_prelink(ctx, *, raw, cc_toolchain, feature_configuration, mode,
         name = ctx.label.name,
         use_pic = True,
         exec_group = "cpp_link",
-        user_compile_flags = ctx.fragments.cpp.copts + ctx.fragments.cpp.conlyopts + [_OPTIMIZATION[mode]] + backend_flags,
+        user_compile_flags = ctx.fragments.cpp.copts + ctx.fragments.cpp.conlyopts + [_OPTIMIZATION[mode]] + zig_llvm_machine_flags(arch),
         execution_requirements = {tag: "" for tag in ctx.attr.tags},
         mnemonic = "ZigThinLTOPrepare",
         progress_message = "Preparing Zig ThinLTO bitcode %{label}",

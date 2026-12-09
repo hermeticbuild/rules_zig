@@ -78,6 +78,7 @@ bzl_library(
     srcs = ["thin_lto.bzl"],
     visibility = ["//zig:__subpackages__"],
     deps = [
+        "cc_codegen",
         "cc_common",
         "semver",
         "@bazel_features//:features",
