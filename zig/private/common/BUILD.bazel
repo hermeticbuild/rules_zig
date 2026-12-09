@@ -34,6 +34,7 @@ bzl_library(
         ":linker_script",
         ":location_expansion",
         ":semver",
+        ":thin_lto",
         ":translate_c",
         ":zig_cache",
         ":zig_lib_dir",
@@ -47,6 +48,28 @@ bzl_library(
         "@rules_cc//cc:find_cc_toolchain_bzl",
         "@rules_cc//cc/common",
         "@rules_cc//cc/private/rules_impl:objc_common",  # keep
+    ],
+)
+
+bzl_library(
+    name = "cc_common",
+    srcs = ["cc_common.bzl"],
+    visibility = ["//zig:__subpackages__"],
+    deps = [
+        "@rules_cc//cc:action_names.bzl",
+        "@rules_cc//cc:find_cc_toolchain_bzl",
+        "@rules_cc//cc/common",
+    ],
+)
+
+bzl_library(
+    name = "thin_lto",
+    srcs = ["thin_lto.bzl"],
+    visibility = ["//zig:__subpackages__"],
+    deps = [
+        "cc_common",
+        "semver",
+        "@bazel_features//:features",
     ],
 )
 
@@ -170,6 +193,7 @@ filegroup(
         ":BUILD.bazel",
         ":bazel_builtin.bzl",
         ":bazel_builtin.zig.tpl",
+        ":cc_common.bzl",
         ":cdeps.bzl",
         ":csrcs.bzl",
         ":data.bzl",
@@ -179,6 +203,7 @@ filegroup(
         ":linker_script.bzl",
         ":location_expansion.bzl",
         ":semver.bzl",
+        ":thin_lto.bzl",
         ":translate_c.bzl",
         ":zig_build.bzl",
         ":zig_cache.bzl",
