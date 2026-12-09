@@ -45,9 +45,13 @@ def zig_cc_codegen_validate(ctx, *, zigtoolchaininfo, settings, root_module):
 def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mode, arch, user_compile_flags = []):
     """Register a Clang compilation in the C/C++ compile execution group.
 
-    Compiler/IR compatibility and target alignment belong to the caller. This
-    uses the toolchain's C action configuration, not cc_common.compile, whose
-    source classification does not accept LLVM bitcode.
+    Compiler/IR compatibility and target alignment belong to the caller.
+    Configure an explicit code model on both toolchains: Zig records it in IR,
+    but Clang selects its target machine's code model from its command line.
+    https://github.com/llvm/llvm-project/blob/llvmorg-22.1.8/clang/lib/CodeGen/BackendUtil.cpp#L618-L631
+
+    This uses the toolchain's C action configuration, not cc_common.compile,
+    whose source classification does not accept LLVM bitcode.
 
     Args:
         ctx: Zig rule context.
