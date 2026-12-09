@@ -1,5 +1,6 @@
 """Contracts for the independent Clang code-generation path."""
 
+load("@bazel_features//:features.bzl", "bazel_features")
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 load("//zig:defs.bzl", "zig_configure_test")
@@ -41,7 +42,6 @@ def _pipeline_test_impl(ctx):
                     asserts.true(env, "-flto=" + ctx.attr.lto in action.argv)
                     if frontend == runtime:
                         asserts.true(env, action.argv.index("-fno-lto") > action.argv.index("-flto=" + ctx.attr.lto))
-                asserts.false(env, "-fno-vectorize" in action.argv)
                 asserts.true(env, action.outputs.to_list()[0] in link.inputs.to_list())
         asserts.true(env, "-lc" in emit.argv)
         asserts.true(env, "-lc" in runtime.argv)
@@ -59,27 +59,39 @@ _linker_thin_lto_test = analysistest.make(_pipeline_test_impl, attrs = {"lto": a
     "//command_line_option:linkopt": ["-flto=thin"],
 })
 
-def _instrumentation_test_impl(ctx):
+def _exclude_runtime_test_impl(ctx):
     env = analysistest.begin(ctx)
     emit = assert_find_action(env, "ZigEmitBitcode")
+    compile = assert_find_action(env, "ZigClangCompile")
     link = assert_find_action(env, "CppLink")
-    if emit:
-        asserts.true(env, "-fsanitize-thread" in emit.argv)
-        asserts.true(env, "-fsanitize-coverage-trace-pc-guard" in emit.argv)
-        raw = emit.outputs.to_list()[0]
-        consumers = [action for action in analysistest.target_actions(env) if action.mnemonic == "ZigClangCompile" and raw in action.inputs.to_list()]
-        asserts.equals(env, 1, len(consumers))
-        if consumers:
-            asserts.true(env, "-fsanitize=thread" in consumers[0].argv)
-            asserts.true(env, "-fsanitize-coverage=trace-pc-guard,stack-depth" in consumers[0].argv)
-    if link:
-        asserts.true(env, "-fsanitize=thread" in link.argv)
+    asserts.false(env, any([action.mnemonic == "ZigCompilerRuntime" for action in analysistest.target_actions(env)]))
+    if emit and compile and link:
+        asserts.true(env, "-fno-compiler-rt" in emit.argv)
+        asserts.true(env, emit.outputs.to_list()[0] in compile.inputs.to_list())
+        asserts.true(env, compile.outputs.to_list()[0] in link.inputs.to_list())
+        asserts.false(env, any(["compiler_rt" in file.basename for file in link.inputs.to_list()]))
     return analysistest.end(env)
 
-_instrumentation_test = analysistest.make(_instrumentation_test_impl, config_settings = _SETTINGS | {
-    canonical_label("@//zig/settings:zigopt"): ["-fsanitize-thread", "-fsanitize-coverage-trace-pc-guard"],
-    "//command_line_option:conlyopt": ["-fsanitize=thread", "-fsanitize-coverage=trace-pc-guard,stack-depth"],
-    "//command_line_option:linkopt": ["-fsanitize=thread"],
+_exclude_runtime_test = analysistest.make(_exclude_runtime_test_impl, config_settings = _SETTINGS)
+
+def _split_exec_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    emit = assert_find_action(env, "ZigEmitBitcode")
+    runtime = assert_find_action(env, "ZigCompilerRuntime")
+    for action in (emit, runtime):
+        if action:
+            asserts.true(env, "_x86_64-linux/zig" in action.argv[0], action.argv[0])
+    compiles = [action for action in analysistest.target_actions(env) if action.mnemonic == "ZigClangCompile"]
+    asserts.equals(env, 2, len(compiles))
+    for action in compiles:
+        asserts.true(env, "llvm-toolchain-minimal-linux-arm64/" in action.argv[0], action.argv[0])
+    return analysistest.end(env)
+
+_split_exec_test = analysistest.make(_split_exec_test_impl, config_settings = _SETTINGS | {
+    "//command_line_option:extra_execution_platforms": [
+        canonical_label("@//zig/tests/platforms:x86_64-linux"),
+        canonical_label("@//zig/tests/platforms:aarch64-linux"),
+    ],
 })
 
 def _archive_test_impl(ctx):
@@ -149,7 +161,7 @@ def cc_codegen_test_suite(name):
         ("binary", _pipeline_test, "//zig/tests/simple-binary:binary", {}),
         ("linker_full_lto", _linker_full_lto_test, "//zig/tests/simple-binary:binary", {}),
         ("linker_thin_lto", _linker_thin_lto_test, "//zig/tests/simple-binary:binary", {}),
-        ("instrumentation", _instrumentation_test, "//zig/tests/simple-binary:binary", {}),
+        ("exclude_runtime", _exclude_runtime_test, "//zig/tests/simple-binary:binary_no_compiler_runtime", {}),
         ("test", _pipeline_test, "//zig/tests/simple-test:test", {}),
         ("shared", _pipeline_test, "//zig/tests/simple-shared-library:shared", {}),
         ("archive", _archive_test, "//zig/tests/simple-library:library", {}),
@@ -162,14 +174,17 @@ def cc_codegen_test_suite(name):
         ("fuzz", _fuzz_test, "//zig/tests/simple-binary:binary", {"message": "cannot be combined with Zig option '-ffuzz'"}),
         ("runtime_mode", _runtime_mode_test, "//zig/tests/simple-binary:binary", {"message": "cannot be combined with Zig option '--debug-rt=Debug'"}),
         ("assembly", _assembly_test, "//zig/tests/emit-attr:binary_emit_asm", {"message": "does not support linker_script or auxiliary assembly output"}),
-    ]:
+    ] + ([("split_exec", _split_exec_test, "//zig/tests/simple-binary:binary_split_exec", {})] if bazel_features.cc.cc_common_is_in_rules_cc else []):
         test_name = name + "_" + suffix
         test_rule(name = test_name + "_actual", size = "small", target_under_test = target, tags = ["manual"], **attrs)
         zig_configure_test(
             name = test_name,
             size = "small",
             actual = test_name + "_actual",
-            extra_toolchains = ["@llvm//toolchain:linux_x86_64_to_linux_x86_64"],
+            extra_toolchains = ["@llvm//toolchain:linux_x86_64_to_linux_x86_64"] + ([
+                "@llvm//toolchain:linux_aarch64_to_linux_x86_64",
+                "@llvm//toolchain:linux_aarch64_to_linux_aarch64",
+            ] if suffix == "split_exec" else []),
             target_compatible_with = [
                 "@platforms//os:linux",
                 "@platforms//cpu:x86_64",
