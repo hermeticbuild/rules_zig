@@ -71,6 +71,11 @@ def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mod
     if mode != "debug":
         flags.extend(["-Xclang", "-fmerge-functions"])
 
+        # Zig adds DWARF discriminators in optimized builds so sample profiles can
+        # distinguish paths on the same source line. Ask Clang to run that pass.
+        # https://codeberg.org/ziglang/zig/src/tag/0.17.1/src/zig_llvm.cpp#L328-L330
+        flags.append("-fdebug-info-for-profiling")
+
     # Match Zig's RISC-V workaround for machine-outliner miscompilations in its
     # standard-library tests. This target-machine setting is not carried by raw
     # bitcode, so apply it when Clang performs code generation as well.
