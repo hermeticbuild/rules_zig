@@ -2,6 +2,7 @@
 
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
+load("//zig:defs.bzl", "zig_configure_test")
 load("//zig/private/providers:zig_settings_info.bzl", "ZigSettingsInfo")
 load(":util.bzl", "assert_find_action", "canonical_label")
 
@@ -121,6 +122,17 @@ def cc_codegen_test_suite(name):
         ("assembly", _assembly_test, "//zig/tests/emit-attr:binary_emit_asm", {"message": "does not support linker_script or auxiliary assembly output"}),
     ]:
         test_name = name + "_" + suffix
-        test_rule(name = test_name, size = "small", target_under_test = target, tags = ["manual"], **attrs)
+        test_rule(name = test_name + "_actual", size = "small", target_under_test = target, tags = ["manual"], **attrs)
+        zig_configure_test(
+            name = test_name,
+            size = "small",
+            actual = test_name + "_actual",
+            extra_toolchains = ["@llvm//toolchain:linux_x86_64_to_linux_x86_64"],
+            target_compatible_with = [
+                "@platforms//os:linux",
+                "@platforms//cpu:x86_64",
+            ],
+            zig_version = "0.17.1",
+        )
         tests.append(test_name)
-    native.test_suite(name = name, tags = ["manual"], tests = tests)
+    native.test_suite(name = name, tests = tests)

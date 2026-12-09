@@ -87,7 +87,7 @@ buildbuddy = use_extension(
 )
 use_repo(buildbuddy, "buildbuddy_toolchain")
 
-# Selected only by the ThinLTO analysis-test transitions.
+# Selected only by the LLVM analysis-test transitions.
 bazel_dep(name = "llvm", version = "0.8.27", dev_dependency = True)
 
 llvm = use_extension("@llvm//extensions:llvm.bzl", "llvm", dev_dependency = True)
