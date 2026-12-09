@@ -50,6 +50,10 @@ def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mod
     but Clang selects its target machine's code model from its command line.
     https://github.com/llvm/llvm-project/blob/llvmorg-22.1.8/clang/lib/CodeGen/BackendUtil.cpp#L618-L631
 
+    Match the calling ABI across the link as well. For example, Zig selects
+    ELFv2 for powerpc64 Linux, which can require -mabi=elfv2 on the C/C++ toolchain.
+    https://codeberg.org/ziglang/zig/src/tag/0.17.1/src/target.zig#L740-L741
+
     This uses the toolchain's C action configuration, not cc_common.compile,
     whose source classification does not accept LLVM bitcode.
 
