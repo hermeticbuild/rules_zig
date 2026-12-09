@@ -64,9 +64,17 @@ def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mod
     # Zig emits PIC IR on the C/C++ link path; select the matching target machine.
     flags = [_OPTIMIZATION[mode], "-fPIC"]
 
-    # Preserve function merging in optimized builds.
+    # Zig enables function merging in non-Debug LLVM pipelines; Clang defaults
+    # to disabling it. Raw bitcode does not carry this pipeline setting, so
+    # request it here to preserve Zig's merging of equivalent functions.
+    # https://codeberg.org/ziglang/zig/src/tag/0.17.1/src/zig_llvm.cpp#L290
     if mode != "debug":
         flags.extend(["-Xclang", "-fmerge-functions"])
+
+    # Match Zig's RISC-V workaround for machine-outliner miscompilations in its
+    # standard-library tests. This target-machine setting is not carried by raw
+    # bitcode, so apply it when Clang performs code generation as well.
+    # https://codeberg.org/ziglang/zig/src/tag/0.17.1/src/codegen/llvm.zig#L649
     if arch in ("riscv32", "riscv64"):
         flags.extend(["-mllvm", "-enable-machine-outliner=never"])
     return cc_common_ext.llvm_ir_compile(
