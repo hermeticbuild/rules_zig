@@ -175,8 +175,12 @@ Compilation uses `build-obj`/`test-obj`, so `builtin.output_mode` is `.Obj`.
 LLVM output groups expose raw IR before Clang optimization. Auxiliary-only
 static-library targets (`emit_bin = False`) skip native compilation and linking.
 Assembly output, incremental/worker compilation, embedded C sources, custom
-linker scripts and instrumentation are currently unsupported. Build C sources
-in `cc_library` dependencies.
+linker scripts and Zig fuzzing instrumentation (`-ffuzz`) are currently
+unsupported. Build C sources in `cc_library` dependencies.
+
+ThreadSanitizer and trace-pc-guard coverage require configuring both Zig's
+instrumentation options and the C/C++ toolchain's corresponding passes and
+runtimes. Zig options are not translated into C/C++ sanitizer flags.
 
 With `thin_lto`, the main module keeps the existing ThinLTO path and compiler-rt
 remains native. Explicit Zig full LTO is unsupported with this setting; ordinary

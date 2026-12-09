@@ -26,13 +26,13 @@ def zig_cc_codegen_validate(ctx, *, zigtoolchaininfo, settings, root_module):
     if ctx.file.linker_script or ctx.attr.emit_asm:
         fail("C/C++ toolchain code generation does not support linker_script or auxiliary assembly output.")
 
-    # Keep emission and backend ownership with this rule. Instrumentation needs
-    # more than IR attributes: Zig normally installs its passes in libLLVM.
+    # Keep emission and backend ownership with this rule. Sanitizer passes and
+    # runtimes must be configured separately in the C/C++ toolchain.
     options = list(settings.args[2:])
     for module in [root_module.module_context] + root_module.transitive_module_contexts.to_list():
         options.extend(module.zigopts)
     for option in options:
-        if option in ("-fno-llvm", "-flibllvm", "-flld", "-fno-PIC", "-target", "-fsanitize-thread", "-ffuzz", "--debug-rt") or option.startswith(("-ofmt=", "-flto", "-femit-", "-fno-emit-", "-O", "--verbose-llvm-", "-fsanitize-coverage", "--debug-rt=")):
+        if option in ("-fno-llvm", "-flibllvm", "-flld", "-fno-PIC", "-target", "-ffuzz", "--debug-rt") or option.startswith(("-ofmt=", "-flto", "-femit-", "-fno-emit-", "-O", "--verbose-llvm-", "--debug-rt=")):
             fail("C/C++ toolchain code generation cannot be combined with Zig option '{}'.".format(option))
 
 def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mode, arch):

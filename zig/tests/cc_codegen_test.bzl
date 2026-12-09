@@ -45,6 +45,29 @@ def _pipeline_test_impl(ctx):
 
 _pipeline_test = analysistest.make(_pipeline_test_impl, config_settings = _SETTINGS)
 
+def _instrumentation_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    emit = assert_find_action(env, "ZigEmitBitcode")
+    link = assert_find_action(env, "CppLink")
+    if emit:
+        asserts.true(env, "-fsanitize-thread" in emit.argv)
+        asserts.true(env, "-fsanitize-coverage-trace-pc-guard" in emit.argv)
+        raw = emit.outputs.to_list()[0]
+        consumers = [action for action in analysistest.target_actions(env) if action.mnemonic == "ZigClangCompile" and raw in action.inputs.to_list()]
+        asserts.equals(env, 1, len(consumers))
+        if consumers:
+            asserts.true(env, "-fsanitize=thread" in consumers[0].argv)
+            asserts.true(env, "-fsanitize-coverage=trace-pc-guard,stack-depth" in consumers[0].argv)
+    if link:
+        asserts.true(env, "-fsanitize=thread" in link.argv)
+    return analysistest.end(env)
+
+_instrumentation_test = analysistest.make(_instrumentation_test_impl, config_settings = _SETTINGS | {
+    canonical_label("@//zig/settings:zigopt"): ["-fsanitize-thread", "-fsanitize-coverage-trace-pc-guard"],
+    "//command_line_option:conlyopt": ["-fsanitize=thread", "-fsanitize-coverage=trace-pc-guard,stack-depth"],
+    "//command_line_option:linkopt": ["-fsanitize=thread"],
+})
+
 def _archive_test_impl(ctx):
     env = analysistest.begin(ctx)
     target = analysistest.target_under_test(env)
@@ -97,6 +120,7 @@ def _unsupported_test_impl(ctx):
 
 _worker_test = analysistest.make(_unsupported_test_impl, attrs = {"message": attr.string()}, expect_failure = True, config_settings = _SETTINGS | {canonical_label("@//zig/settings:use_worker"): True})
 _full_lto_test = analysistest.make(_unsupported_test_impl, attrs = {"message": attr.string()}, expect_failure = True, config_settings = _SETTINGS | {canonical_label("@//zig/settings:zigopt"): ["-flto"]})
+_fuzz_test = analysistest.make(_unsupported_test_impl, attrs = {"message": attr.string()}, expect_failure = True, config_settings = _SETTINGS | {canonical_label("@//zig/settings:zigopt"): ["-ffuzz"]})
 _runtime_mode_test = analysistest.make(_unsupported_test_impl, attrs = {"message": attr.string()}, expect_failure = True, config_settings = _SETTINGS | {canonical_label("@//zig/settings:zigopt"): ["--debug-rt=Debug"]})
 _assembly_test = analysistest.make(_unsupported_test_impl, attrs = {"message": attr.string()}, expect_failure = True, config_settings = _SETTINGS)
 
@@ -109,6 +133,7 @@ def cc_codegen_test_suite(name):
     tests = []
     for suffix, test_rule, target, attrs in [
         ("binary", _pipeline_test, "//zig/tests/simple-binary:binary", {}),
+        ("instrumentation", _instrumentation_test, "//zig/tests/simple-binary:binary", {}),
         ("test", _pipeline_test, "//zig/tests/simple-test:test", {}),
         ("shared", _pipeline_test, "//zig/tests/simple-shared-library:shared", {}),
         ("archive", _archive_test, "//zig/tests/simple-library:library", {}),
@@ -118,6 +143,7 @@ def cc_codegen_test_suite(name):
         ("host_disabled", _host_disabled_test, "//zig/tests:exec_settings", {"expected": False}),
         ("worker", _worker_test, "//zig/tests/simple-binary:binary", {"message": "does not support incremental or worker compilation"}),
         ("full_lto", _full_lto_test, "//zig/tests/simple-binary:binary", {"message": "cannot be combined with Zig option '-flto'"}),
+        ("fuzz", _fuzz_test, "//zig/tests/simple-binary:binary", {"message": "cannot be combined with Zig option '-ffuzz'"}),
         ("runtime_mode", _runtime_mode_test, "//zig/tests/simple-binary:binary", {"message": "cannot be combined with Zig option '--debug-rt=Debug'"}),
         ("assembly", _assembly_test, "//zig/tests/emit-attr:binary_emit_asm", {"message": "does not support linker_script or auxiliary assembly output"}),
     ]:
