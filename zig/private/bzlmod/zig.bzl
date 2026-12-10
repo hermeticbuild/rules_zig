@@ -121,7 +121,7 @@ zig_sdk_patches = tag_class(
     doc = """\
 Apply patches to the Zig SDK of the given version on every execution platform.
 
-Patches from all modules apply in module order.
+Only the root module may use this tag. The version must be one of the selected toolchain versions.
 """,
 )
 
@@ -135,22 +135,28 @@ TAG_CLASSES = {
     "sdk_patches": zig_sdk_patches,
 }
 
-def handle_sdk_patches_tags(modules):
+def handle_sdk_patches_tags(modules, *, versions):
     """Handle the zig module extension's sdk_patches tags.
 
     Exposed as a standalone function for unit testing.
 
     Args:
       modules: sequence of module objects.
+      versions: sequence of string, the selected Zig versions.
 
     Returns:
-      dict from Zig version to the patches to apply to that SDK, in module order.
+      (err, patches), maybe an error, and a dict from Zig version to the
+        patches to apply to that SDK, in tag order.
     """
     patches = {}
     for mod in modules:
         for tag in mod.tags.sdk_patches:
+            if not mod.is_root:
+                return (["Only the root module may patch the Zig SDK.", tag], None)
+            if tag.zig_version not in versions:
+                return (["Zig SDK patches name version {}, which no zig.toolchain tag selects.".format(tag.zig_version), tag], None)
             patches.setdefault(tag.zig_version, []).extend(tag.patches)
-    return patches
+    return (None, patches)
 
 def handle_toolchain_tags(modules, *, known_versions):
     """Handle the zig module extension's toolchain tags.
@@ -324,9 +330,12 @@ def _toolchain_extension(module_ctx):
             version_specs.append(parsed)
 
     known_versions = merge_version_specs(version_specs)
-    sdk_patches = handle_sdk_patches_tags(module_ctx.modules)
 
     (err, versions, toolchain_variants) = handle_toolchain_tags(module_ctx.modules, known_versions = known_versions.keys())
+    if err != None:
+        fail(*err)
+
+    (err, sdk_patches) = handle_sdk_patches_tags(module_ctx.modules, versions = versions)
     if err != None:
         fail(*err)
 
