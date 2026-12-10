@@ -23,6 +23,7 @@ bzl_library(
         "//zig/private/common:escape_label",
         "//zig/private/common:filetypes",
         "//zig/private/providers:zig_module_info",
+        "@rules_cc//cc/common:cc_info",
     ],
 )
 
@@ -38,6 +39,8 @@ bzl_library(
         "//zig/private/common:translate_c",
         "//zig/private/providers:zig_module_info",
         "@apple_support//lib:apple_support",
+        "@rules_cc//cc:find_cc_toolchain",
+        "@rules_cc//cc/common:cc_info",
     ],
 )
 
@@ -67,6 +70,7 @@ bzl_library(
     deps = [
         ":settings",
         "@bazel_skylib//lib:paths",
+        "@rules_cc//cc/common:cc_info",
     ],
 )
 
@@ -126,8 +130,8 @@ bzl_library(
     srcs = ["cc_helper.bzl"],
     visibility = ["//zig:__subpackages__"],
     deps = [
+        "@rules_cc//cc:find_cc_toolchain",
         "@rules_cc//cc/common:cc_common",
-        "@rules_cc//cc/common:cc_info",
     ],
 )
 

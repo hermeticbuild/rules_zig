@@ -58,9 +58,9 @@ bzl_library(
     srcs = ["cc_common.bzl"],
     visibility = ["//zig:__subpackages__"],
     deps = [
-        "@rules_cc//cc:action_names.bzl",
-        "@rules_cc//cc:find_cc_toolchain_bzl",
-        "@rules_cc//cc/common",
+        "@rules_cc//cc:action_names",
+        "@rules_cc//cc:find_cc_toolchain",
+        "@rules_cc//cc/common:cc_common",
     ],
 )
 
@@ -95,6 +95,7 @@ bzl_library(
         "//zig/private/providers:zig_target_info",
         "//zig/private/providers:zig_toolchain_info",
         "@bazel_skylib//lib:paths",
+        "@rules_cc//cc/common:cc_info",
     ],
 )
 
