@@ -55,6 +55,17 @@ _pdb_binary_test = _define_pdb_declared_test("ZigBuildExe")
 _pdb_test_test = _define_pdb_declared_test("ZigBuildTest")
 _pdb_shared_library_test = _define_pdb_declared_test("ZigBuildSharedLib")
 
+def _pdb_release_small_zigopts_debug_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    target = analysistest.target_under_test(env)
+    asserts.true(env, hasattr(target[OutputGroupInfo], "pdb"), "-O Debug in zigopts should override ReleaseSmall mode.")
+    return analysistest.end(env)
+
+_pdb_release_small_zigopts_debug_test = analysistest.make(
+    _pdb_release_small_zigopts_debug_test_impl,
+    config_settings = _config(_PLATFORM_X86_64_WINDOWS, mode = "release_small"),
+)
+
 def _no_pdb_test_impl(ctx):
     env = analysistest.begin(ctx)
     target = analysistest.target_under_test(env)
@@ -70,6 +81,7 @@ _no_pdb_linux_test = analysistest.make(_no_pdb_test_impl, config_settings = _con
 _no_pdb_strip_test = analysistest.make(_no_pdb_test_impl, config_settings = _config(_PLATFORM_X86_64_WINDOWS, strip = "always"))
 _no_pdb_release_small_test = analysistest.make(_no_pdb_test_impl, config_settings = _config(_PLATFORM_X86_64_WINDOWS, mode = "release_small"))
 _no_pdb_strip_debug_symbols_test = analysistest.make(_no_pdb_test_impl, config_settings = _config(_PLATFORM_X86_64_WINDOWS))
+_no_pdb_zigopts_release_small_test = analysistest.make(_no_pdb_test_impl, config_settings = _config(_PLATFORM_X86_64_WINDOWS))
 
 def pdb_test_suite(name):
     unittest.suite(
@@ -81,4 +93,7 @@ def pdb_test_suite(name):
         partial.make(_no_pdb_strip_test, name = "no_pdb_strip_test", target_under_test = "//zig/tests/simple-binary:binary", size = "small"),
         partial.make(_no_pdb_release_small_test, name = "no_pdb_release_small_test", target_under_test = "//zig/tests/simple-binary:binary", size = "small"),
         partial.make(_no_pdb_strip_debug_symbols_test, name = "no_pdb_strip_debug_symbols_test", target_under_test = "//zig/tests/strip_debug_symbols:binary-strip", size = "small"),
+        partial.make(_no_pdb_zigopts_release_small_test, name = "no_pdb_zigopts_release_small_test", target_under_test = "//zig/tests/simple-binary:binary_zigopts_release_small", size = "small"),
+        partial.make(_pdb_binary_test, name = "pdb_zigopts_release_small_no_strip_test", target_under_test = "//zig/tests/simple-binary:binary_zigopts_release_small_no_strip", size = "small"),
+        partial.make(_pdb_release_small_zigopts_debug_test, name = "pdb_release_small_zigopts_debug_test", target_under_test = "//zig/tests/simple-binary:binary_zigopts_debug", size = "small"),
     )

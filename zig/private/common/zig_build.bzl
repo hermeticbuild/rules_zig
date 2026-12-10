@@ -328,6 +328,27 @@ def _compile(ctx, *, compilation_name, zigtoolchaininfo, command, compiler_args,
         **kwargs
     )
 
+def _strips_debug_info(args):
+    """Whether the last strip and -O flags in args make Zig strip debug info."""
+    strip = None
+    optimize_mode = "Debug"
+    expect_mode = False
+    for arg in args:
+        if expect_mode:
+            optimize_mode = arg
+            expect_mode = False
+        elif arg == "-O":
+            expect_mode = True
+        elif arg.startswith("-O"):
+            optimize_mode = arg[len("-O"):]
+        elif arg == "-fstrip":
+            strip = True
+        elif arg == "-fno-strip":
+            strip = False
+    if strip != None:
+        return strip
+    return optimize_mode == "ReleaseSmall"
+
 def zig_build_impl(ctx, *, kind):
     """Common implementation for Zig build rules.
 
@@ -505,8 +526,7 @@ def zig_build_impl(ctx, *, kind):
     )
 
     # Zig writes a PDB next to a Windows executable or DLL unless it strips debug info.
-    strip_flags = [flag for flag in settings.args + zigopts if flag in ("-fstrip", "-fno-strip")]
-    strips_debug_info = ctx.attr.strip_debug_symbols or (strip_flags[-1] == "-fstrip" if strip_flags else settings.mode == "release_small")
+    strips_debug_info = ctx.attr.strip_debug_symbols or _strips_debug_info(settings.args + zigopts)
     if kind != "zig_static_library" and zigtargetinfo.triple.os == "windows" and not use_cc_common_link and worker == None and not strips_debug_info:
         pdb_output = ctx.actions.declare_file(paths.replace_extension(bin_output.basename, ".pdb"), sibling = bin_output)
         compile_outputs.append(pdb_output)
