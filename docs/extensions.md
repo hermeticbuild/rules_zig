@@ -117,7 +117,7 @@ The provided index must use a schema that is compatible with the [upstream index
 
 Apply patches to the Zig SDK of the given version on every execution platform.
 
-Patches from all modules apply in module order.
+Only the root module may use this tag. The version must be one of the selected toolchain versions.
 
 **Attributes**
 

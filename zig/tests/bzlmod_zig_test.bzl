@@ -852,35 +852,53 @@ def _sdk_patches_tag(*, zig_version, patches):
         patches = patches,
     )
 
-def _sdk_patches_module(*sdk_patches):
-    return struct(tags = struct(sdk_patches = list(sdk_patches)))
+def _sdk_patches_module(*sdk_patches, is_root = True):
+    return struct(is_root = is_root, tags = struct(sdk_patches = list(sdk_patches)))
 
 def _sdk_patches_test_impl(ctx):
     env = unittest.begin(ctx)
 
     asserts.equals(
         env,
-        {},
-        handle_sdk_patches_tags([_sdk_patches_module()]),
+        (None, {}),
+        handle_sdk_patches_tags([_sdk_patches_module()], versions = ["0.2.0"]),
         "no tags apply no patches",
     )
 
     asserts.equals(
         env,
-        {
-            "0.2.0": ["//:root.patch", "//:dep.patch"],
+        (None, {
+            "0.2.0": ["//:first.patch", "//:second.patch"],
             "0.1.0": ["//:old.patch"],
-        },
+        }),
         handle_sdk_patches_tags([
             _sdk_patches_module(
-                _sdk_patches_tag(zig_version = "0.2.0", patches = ["//:root.patch"]),
+                _sdk_patches_tag(zig_version = "0.2.0", patches = ["//:first.patch"]),
                 _sdk_patches_tag(zig_version = "0.1.0", patches = ["//:old.patch"]),
+                _sdk_patches_tag(zig_version = "0.2.0", patches = ["//:second.patch"]),
             ),
-            _sdk_patches_module(
-                _sdk_patches_tag(zig_version = "0.2.0", patches = ["//:dep.patch"]),
-            ),
-        ]),
-        "patches collect per version in module order",
+            _sdk_patches_module(is_root = False),
+        ], versions = ["0.2.0", "0.1.0"]),
+        "patches collect per version in tag order",
+    )
+
+    dep_tag = _sdk_patches_tag(zig_version = "0.2.0", patches = ["//:dep.patch"])
+    asserts.equals(
+        env,
+        (["Only the root module may patch the Zig SDK.", dep_tag], None),
+        handle_sdk_patches_tags([
+            _sdk_patches_module(),
+            _sdk_patches_module(dep_tag, is_root = False),
+        ], versions = ["0.2.0"]),
+        "non-root modules may not patch the SDK",
+    )
+
+    unknown_tag = _sdk_patches_tag(zig_version = "0.3.0", patches = ["//:new.patch"])
+    asserts.equals(
+        env,
+        (["Zig SDK patches name version 0.3.0, which no zig.toolchain tag selects.", unknown_tag], None),
+        handle_sdk_patches_tags([_sdk_patches_module(unknown_tag)], versions = ["0.2.0"]),
+        "patches for an unselected version fail",
     )
 
     return unittest.end(env)

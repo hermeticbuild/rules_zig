@@ -1,0 +1,8 @@
+--- a/lib/std/std.zig
++++ b/lib/std/std.zig
+@@ -240,3 +240,5 @@
+ comptime {
+     debug.assert(@import("std") == @This()); // std lib tests require --zig-lib-dir
+ }
++
++pub const rules_zig_sdk_patch = true;
