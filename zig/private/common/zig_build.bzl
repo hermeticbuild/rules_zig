@@ -272,7 +272,7 @@ def _references_auto_c(root_module):
                 return True
     return False
 
-def _zig_sdk_args(zigtoolchaininfo, args):
+def _common_zig_args(*, zigtoolchaininfo, settings, zigtargetinfo, args):
     zig_lib_dir(
         zigtoolchaininfo = zigtoolchaininfo,
         args = args,
@@ -281,8 +281,6 @@ def _zig_sdk_args(zigtoolchaininfo, args):
         zigtoolchaininfo = zigtoolchaininfo,
         args = args,
     )
-
-def _zig_config_args(settings, zigtargetinfo, args):
     zig_settings(
         settings = settings,
         args = args,
@@ -608,7 +606,13 @@ def zig_build_impl(ctx, *, kind):
     args = ctx.actions.args()
     args.use_param_file("@%s")
 
-    _zig_sdk_args(zigtoolchaininfo, args)
+    _common_zig_args(
+        zigtoolchaininfo = zigtoolchaininfo,
+        settings = settings,
+        zigtargetinfo = zigtargetinfo,
+        args = args,
+    )
+
     if (settings.use_zig_new_linker and
         zigtoolchaininfo.zig_version.startswith("0.17.") and
         (zigtargetinfo.triple.arch, zigtargetinfo.triple.os) == ("x86_64", "linux")):
@@ -617,7 +621,6 @@ def zig_build_impl(ctx, *, kind):
         elif output_kind == "shared_library":
             # Zig 0.17's self-hosted ELF linker can produce shared libraries that crash on load.
             args.add_all(["-fllvm", "-flld"])
-    _zig_config_args(settings, zigtargetinfo, args)
 
     if emit_raw_ir:
         # Zig 0.17 emits raw bitcode as a diagnostic dump. Disable its regular
@@ -684,8 +687,12 @@ def zig_build_impl(ctx, *, kind):
             translate_c_args = ctx.actions.args()
             translate_c_args.use_param_file("@%s")
 
-            _zig_sdk_args(zigtoolchaininfo, translate_c_args)
-            _zig_config_args(settings, zigtargetinfo, translate_c_args)
+            _common_zig_args(
+                zigtoolchaininfo = zigtoolchaininfo,
+                settings = settings,
+                zigtargetinfo = zigtargetinfo,
+                args = translate_c_args,
+            )
 
         c_module = zig_translate_c(
             ctx = ctx,
@@ -860,8 +867,12 @@ def zig_build_impl(ctx, *, kind):
             runtime_args = ctx.actions.args()
             runtime_args.use_param_file("@%s")
 
-            _zig_sdk_args(zigtoolchaininfo, runtime_args)
-            _zig_config_args(settings, zigtargetinfo, runtime_args)
+            _common_zig_args(
+                zigtoolchaininfo = zigtoolchaininfo,
+                settings = settings,
+                zigtargetinfo = zigtargetinfo,
+                args = runtime_args,
+            )
 
             # -lc sets builtin.link_libc, affecting runtime/panic code and
             # platform-specific exports even with an empty root. Match the

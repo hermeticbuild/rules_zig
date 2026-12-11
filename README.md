@@ -139,7 +139,7 @@ With Zig 0.17.x on x86-64 Linux, `--@rules_zig//zig/settings:use_zig_new_linker`
 uses the self-hosted code generator and new ELF linker for executables linked by Zig.
 Zig uses LLVM and LLD for shared libraries because the self-hosted linker can produce
 libraries that crash when loaded. This also applies with incremental compilation.
-Explicit `zigopt` and target `zigopts` take precedence.
+The linker flags follow workspace `zigopt` and precede target `zigopts`.
 Enabling both `use_zig_new_linker` and `use_cc_common_link` fails during analysis.
 
 #### Execution Groups
