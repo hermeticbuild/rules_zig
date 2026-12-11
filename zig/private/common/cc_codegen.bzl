@@ -54,8 +54,8 @@ def zig_llvm_machine_flags(arch):
         return ["-mllvm", "-enable-machine-outliner=never"]
     return []
 
-def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mode, arch, user_compile_flags = []):
-    """Register a Clang compilation in the C/C++ compile execution group.
+def zig_cc_codegen(ctx, *, raw, output, exec_group, cc_toolchain, feature_configuration, mode, arch, user_compile_flags = []):
+    """Register a Clang compilation in the selected C/C++ execution group.
 
     Compiler/IR compatibility and target alignment belong to the caller.
     Configure an explicit code model on both toolchains: Zig records it in IR,
@@ -73,7 +73,8 @@ def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mod
         ctx: Zig rule context.
         raw: Raw bitcode input.
         output: Declared object output, native or bitcode according to the C/C++ flags.
-        cc_toolchain: C/C++ toolchain from the cpp_compile execution group.
+        exec_group: Execution group for the compilation.
+        cc_toolchain: C/C++ toolchain resolved for that group.
         feature_configuration: Compilation features, with distributed ThinLTO disabled.
         mode: Zig optimization mode.
         arch: Zig target architecture.
@@ -108,7 +109,7 @@ def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mod
         src = raw,
         name = ctx.label.name,
         use_pic = True,
-        exec_group = "cpp_compile",
+        exec_group = exec_group,
         output = output,
         user_compile_flags = ctx.fragments.cpp.copts + ctx.fragments.cpp.conlyopts + flags + user_compile_flags,
         execution_requirements = {tag: "" for tag in ctx.attr.tags},

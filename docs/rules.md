@@ -122,10 +122,10 @@ zig_c_library(
 <pre>
 load("@rules_zig//zig:defs.bzl", "zig_configure")
 
-zig_configure(<a href="#zig_configure-name">name</a>, <a href="#zig_configure-actual">actual</a>, <a href="#zig_configure-bootstrapped">bootstrapped</a>, <a href="#zig_configure-extra_toolchains">extra_toolchains</a>, <a href="#zig_configure-host_mode">host_mode</a>, <a href="#zig_configure-host_threaded">host_threaded</a>,
-              <a href="#zig_configure-host_use_cc_common_link">host_use_cc_common_link</a>, <a href="#zig_configure-host_use_cc_toolchain_codegen">host_use_cc_toolchain_codegen</a>, <a href="#zig_configure-host_zigopt">host_zigopt</a>, <a href="#zig_configure-mode">mode</a>, <a href="#zig_configure-target">target</a>,
-              <a href="#zig_configure-threaded">threaded</a>, <a href="#zig_configure-use_cc_common_link">use_cc_common_link</a>, <a href="#zig_configure-use_cc_toolchain_codegen">use_cc_toolchain_codegen</a>, <a href="#zig_configure-use_standalone_translate_c">use_standalone_translate_c</a>,
-              <a href="#zig_configure-zig_version">zig_version</a>, <a href="#zig_configure-zigopt">zigopt</a>)
+zig_configure(<a href="#zig_configure-name">name</a>, <a href="#zig_configure-actual">actual</a>, <a href="#zig_configure-bootstrapped">bootstrapped</a>, <a href="#zig_configure-cc_codegen_exec_group">cc_codegen_exec_group</a>, <a href="#zig_configure-extra_toolchains">extra_toolchains</a>, <a href="#zig_configure-host_mode">host_mode</a>,
+              <a href="#zig_configure-host_threaded">host_threaded</a>, <a href="#zig_configure-host_use_cc_common_link">host_use_cc_common_link</a>, <a href="#zig_configure-host_use_cc_toolchain_codegen">host_use_cc_toolchain_codegen</a>, <a href="#zig_configure-host_zigopt">host_zigopt</a>,
+              <a href="#zig_configure-mode">mode</a>, <a href="#zig_configure-target">target</a>, <a href="#zig_configure-threaded">threaded</a>, <a href="#zig_configure-use_cc_common_link">use_cc_common_link</a>, <a href="#zig_configure-use_cc_toolchain_codegen">use_cc_toolchain_codegen</a>,
+              <a href="#zig_configure-use_standalone_translate_c">use_standalone_translate_c</a>, <a href="#zig_configure-zig_version">zig_version</a>, <a href="#zig_configure-zigopt">zigopt</a>)
 </pre>
 
 Transitions a target and its dependencies to a different configuration.
@@ -178,6 +178,7 @@ zig_configure(
 | <a id="zig_configure-name"></a>name |  A unique name for this target.   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
 | <a id="zig_configure-actual"></a>actual |  The target to transition.   | <a href="https://bazel.build/concepts/labels">Label</a> | required |  |
 | <a id="zig_configure-bootstrapped"></a>bootstrapped |  Whether to use a bootstrapped Zig compiler. Possible values: [-1, 0, 1]. -1 means use current configuration value for //zig/settings:bootstrapped. 0 means do not use a bootstrapped Zig compiler. 1 means use a bootstrapped Zig compiler.   | Integer | optional |  `-1`  |
+| <a id="zig_configure-cc_codegen_exec_group"></a>cc_codegen_exec_group |  Execution group for target Clang code generation. Use `cpp_compile` for independent placement or `cpp_link` to follow the final C/C++ link.   | String | optional |  `""`  |
 | <a id="zig_configure-extra_toolchains"></a>extra_toolchains |  Additional toolchains to consider during toolchain resolution for the transitioned target.   | <a href="https://bazel.build/concepts/labels">List of labels</a> | optional |  `[]`  |
 | <a id="zig_configure-host_mode"></a>host_mode |  The build mode setting for the host configuration, corresponds to the `-O` Zig compiler flag. `auto` follows Bazel's `--compilation_mode`.   | String | optional |  `""`  |
 | <a id="zig_configure-host_threaded"></a>host_threaded |  The threaded setting for the host configuration, corresponds to the `-fsingle-threaded` Zig compiler flag.   | String | optional |  `""`  |
@@ -201,10 +202,10 @@ zig_configure(
 <pre>
 load("@rules_zig//zig:defs.bzl", "zig_configure_binary")
 
-zig_configure_binary(<a href="#zig_configure_binary-name">name</a>, <a href="#zig_configure_binary-actual">actual</a>, <a href="#zig_configure_binary-bootstrapped">bootstrapped</a>, <a href="#zig_configure_binary-extra_toolchains">extra_toolchains</a>, <a href="#zig_configure_binary-host_mode">host_mode</a>, <a href="#zig_configure_binary-host_threaded">host_threaded</a>,
-                     <a href="#zig_configure_binary-host_use_cc_common_link">host_use_cc_common_link</a>, <a href="#zig_configure_binary-host_use_cc_toolchain_codegen">host_use_cc_toolchain_codegen</a>, <a href="#zig_configure_binary-host_zigopt">host_zigopt</a>, <a href="#zig_configure_binary-mode">mode</a>,
-                     <a href="#zig_configure_binary-target">target</a>, <a href="#zig_configure_binary-threaded">threaded</a>, <a href="#zig_configure_binary-use_cc_common_link">use_cc_common_link</a>, <a href="#zig_configure_binary-use_cc_toolchain_codegen">use_cc_toolchain_codegen</a>,
-                     <a href="#zig_configure_binary-use_standalone_translate_c">use_standalone_translate_c</a>, <a href="#zig_configure_binary-zig_version">zig_version</a>, <a href="#zig_configure_binary-zigopt">zigopt</a>)
+zig_configure_binary(<a href="#zig_configure_binary-name">name</a>, <a href="#zig_configure_binary-actual">actual</a>, <a href="#zig_configure_binary-bootstrapped">bootstrapped</a>, <a href="#zig_configure_binary-cc_codegen_exec_group">cc_codegen_exec_group</a>, <a href="#zig_configure_binary-extra_toolchains">extra_toolchains</a>, <a href="#zig_configure_binary-host_mode">host_mode</a>,
+                     <a href="#zig_configure_binary-host_threaded">host_threaded</a>, <a href="#zig_configure_binary-host_use_cc_common_link">host_use_cc_common_link</a>, <a href="#zig_configure_binary-host_use_cc_toolchain_codegen">host_use_cc_toolchain_codegen</a>,
+                     <a href="#zig_configure_binary-host_zigopt">host_zigopt</a>, <a href="#zig_configure_binary-mode">mode</a>, <a href="#zig_configure_binary-target">target</a>, <a href="#zig_configure_binary-threaded">threaded</a>, <a href="#zig_configure_binary-use_cc_common_link">use_cc_common_link</a>,
+                     <a href="#zig_configure_binary-use_cc_toolchain_codegen">use_cc_toolchain_codegen</a>, <a href="#zig_configure_binary-use_standalone_translate_c">use_standalone_translate_c</a>, <a href="#zig_configure_binary-zig_version">zig_version</a>, <a href="#zig_configure_binary-zigopt">zigopt</a>)
 </pre>
 
 Transitions a target and its dependencies to a different configuration.
@@ -257,6 +258,7 @@ zig_configure_binary(
 | <a id="zig_configure_binary-name"></a>name |  A unique name for this target.   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
 | <a id="zig_configure_binary-actual"></a>actual |  The target to transition.   | <a href="https://bazel.build/concepts/labels">Label</a> | required |  |
 | <a id="zig_configure_binary-bootstrapped"></a>bootstrapped |  Whether to use a bootstrapped Zig compiler. Possible values: [-1, 0, 1]. -1 means use current configuration value for //zig/settings:bootstrapped. 0 means do not use a bootstrapped Zig compiler. 1 means use a bootstrapped Zig compiler.   | Integer | optional |  `-1`  |
+| <a id="zig_configure_binary-cc_codegen_exec_group"></a>cc_codegen_exec_group |  Execution group for target Clang code generation. Use `cpp_compile` for independent placement or `cpp_link` to follow the final C/C++ link.   | String | optional |  `""`  |
 | <a id="zig_configure_binary-extra_toolchains"></a>extra_toolchains |  Additional toolchains to consider during toolchain resolution for the transitioned target.   | <a href="https://bazel.build/concepts/labels">List of labels</a> | optional |  `[]`  |
 | <a id="zig_configure_binary-host_mode"></a>host_mode |  The build mode setting for the host configuration, corresponds to the `-O` Zig compiler flag. `auto` follows Bazel's `--compilation_mode`.   | String | optional |  `""`  |
 | <a id="zig_configure_binary-host_threaded"></a>host_threaded |  The threaded setting for the host configuration, corresponds to the `-fsingle-threaded` Zig compiler flag.   | String | optional |  `""`  |
@@ -280,10 +282,10 @@ zig_configure_binary(
 <pre>
 load("@rules_zig//zig:defs.bzl", "zig_configure_test")
 
-zig_configure_test(<a href="#zig_configure_test-name">name</a>, <a href="#zig_configure_test-actual">actual</a>, <a href="#zig_configure_test-bootstrapped">bootstrapped</a>, <a href="#zig_configure_test-extra_toolchains">extra_toolchains</a>, <a href="#zig_configure_test-host_mode">host_mode</a>, <a href="#zig_configure_test-host_threaded">host_threaded</a>,
-                   <a href="#zig_configure_test-host_use_cc_common_link">host_use_cc_common_link</a>, <a href="#zig_configure_test-host_use_cc_toolchain_codegen">host_use_cc_toolchain_codegen</a>, <a href="#zig_configure_test-host_zigopt">host_zigopt</a>, <a href="#zig_configure_test-mode">mode</a>, <a href="#zig_configure_test-target">target</a>,
-                   <a href="#zig_configure_test-threaded">threaded</a>, <a href="#zig_configure_test-use_cc_common_link">use_cc_common_link</a>, <a href="#zig_configure_test-use_cc_toolchain_codegen">use_cc_toolchain_codegen</a>, <a href="#zig_configure_test-use_standalone_translate_c">use_standalone_translate_c</a>,
-                   <a href="#zig_configure_test-zig_version">zig_version</a>, <a href="#zig_configure_test-zigopt">zigopt</a>)
+zig_configure_test(<a href="#zig_configure_test-name">name</a>, <a href="#zig_configure_test-actual">actual</a>, <a href="#zig_configure_test-bootstrapped">bootstrapped</a>, <a href="#zig_configure_test-cc_codegen_exec_group">cc_codegen_exec_group</a>, <a href="#zig_configure_test-extra_toolchains">extra_toolchains</a>, <a href="#zig_configure_test-host_mode">host_mode</a>,
+                   <a href="#zig_configure_test-host_threaded">host_threaded</a>, <a href="#zig_configure_test-host_use_cc_common_link">host_use_cc_common_link</a>, <a href="#zig_configure_test-host_use_cc_toolchain_codegen">host_use_cc_toolchain_codegen</a>, <a href="#zig_configure_test-host_zigopt">host_zigopt</a>,
+                   <a href="#zig_configure_test-mode">mode</a>, <a href="#zig_configure_test-target">target</a>, <a href="#zig_configure_test-threaded">threaded</a>, <a href="#zig_configure_test-use_cc_common_link">use_cc_common_link</a>, <a href="#zig_configure_test-use_cc_toolchain_codegen">use_cc_toolchain_codegen</a>,
+                   <a href="#zig_configure_test-use_standalone_translate_c">use_standalone_translate_c</a>, <a href="#zig_configure_test-zig_version">zig_version</a>, <a href="#zig_configure_test-zigopt">zigopt</a>)
 </pre>
 
 Transitions a target and its dependencies to a different configuration.
@@ -336,6 +338,7 @@ zig_configure_test(
 | <a id="zig_configure_test-name"></a>name |  A unique name for this target.   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
 | <a id="zig_configure_test-actual"></a>actual |  The target to transition.   | <a href="https://bazel.build/concepts/labels">Label</a> | required |  |
 | <a id="zig_configure_test-bootstrapped"></a>bootstrapped |  Whether to use a bootstrapped Zig compiler. Possible values: [-1, 0, 1]. -1 means use current configuration value for //zig/settings:bootstrapped. 0 means do not use a bootstrapped Zig compiler. 1 means use a bootstrapped Zig compiler.   | Integer | optional |  `-1`  |
+| <a id="zig_configure_test-cc_codegen_exec_group"></a>cc_codegen_exec_group |  Execution group for target Clang code generation. Use `cpp_compile` for independent placement or `cpp_link` to follow the final C/C++ link.   | String | optional |  `""`  |
 | <a id="zig_configure_test-extra_toolchains"></a>extra_toolchains |  Additional toolchains to consider during toolchain resolution for the transitioned target.   | <a href="https://bazel.build/concepts/labels">List of labels</a> | optional |  `[]`  |
 | <a id="zig_configure_test-host_mode"></a>host_mode |  The build mode setting for the host configuration, corresponds to the `-O` Zig compiler flag. `auto` follows Bazel's `--compilation_mode`.   | String | optional |  `""`  |
 | <a id="zig_configure_test-host_threaded"></a>host_threaded |  The threaded setting for the host configuration, corresponds to the `-fsingle-threaded` Zig compiler flag.   | String | optional |  `""`  |

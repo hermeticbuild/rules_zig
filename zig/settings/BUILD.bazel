@@ -1,6 +1,7 @@
 load("@bazel_skylib//rules:common_settings.bzl", "bool_flag", "repeatable_string_flag", "string_flag")
 load(
     "//zig/private:settings.bzl",
+    "CC_CODEGEN_EXEC_GROUPS",
     "MODE_VALUES",
     "THREADED_VALUES",
     "bazel_strip",
@@ -9,6 +10,7 @@ load(
 
 settings(
     name = "settings",
+    cc_codegen_exec_group = "cc_codegen_exec_group",
     host_mode = ":host_mode",
     host_threaded = ":host_threaded",
     host_use_cc_common_link = ":host_use_cc_common_link",
@@ -66,6 +68,13 @@ bool_flag(
 bool_flag(
     name = "host_use_cc_toolchain_codegen",
     build_setting_default = False,
+    visibility = ["//visibility:private"],
+)
+
+string_flag(
+    name = "cc_codegen_exec_group",
+    build_setting_default = "cpp_compile",
+    values = CC_CODEGEN_EXEC_GROUPS,
     visibility = ["//visibility:private"],
 )
 

@@ -41,7 +41,7 @@ zig_binary(
     visibility = ["//zig/tests:__pkg__"],
 )
 
-# Zig runs on x86-64 and Clang on ARM64, both targeting x86-64.
+# Zig and the link run on x86-64. Independent Clang codegen runs on ARM64.
 # Per-execution-group constraints were added in Bazel 9.
 [
     zig_binary(
