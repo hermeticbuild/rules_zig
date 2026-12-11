@@ -156,9 +156,7 @@ _disabled_test = analysistest.make(_disabled_test_impl, config_settings = _SETTI
 
 def _host_test_impl(ctx):
     env = analysistest.begin(ctx)
-    settings = analysistest.target_under_test(env)[ZigSettingsInfo]
-    asserts.equals(env, ctx.attr.expected, settings.use_cc_toolchain_codegen)
-    asserts.equals(env, "cpp_compile", settings.cc_codegen_exec_group)
+    asserts.equals(env, ctx.attr.expected, analysistest.target_under_test(env)[ZigSettingsInfo].use_cc_toolchain_codegen)
     return analysistest.end(env)
 
 _host_enabled_test = analysistest.make(_host_test_impl, attrs = {"expected": attr.bool()}, config_settings = {_SETTING: False, _HOST_SETTING: True})

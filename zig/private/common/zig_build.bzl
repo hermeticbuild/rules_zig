@@ -235,8 +235,6 @@ TOOLCHAINS = [
 
 EXEC_GROUPS = {
     ZIG_EXEC_GROUP: exec_group(toolchains = ZIG_EXEC_TOOLCHAINS + use_cc_toolchain(mandatory = False)),
-    # Keep independent Clang placement for tools built in the exec configuration.
-    "cpp_compile": exec_group(toolchains = use_cc_toolchain(mandatory = False)),
     # cc_common.link uses this group when it is declared. Require the Zig SDK
     # so its execution constraints also apply to the final C/C++ link.
     "cpp_link": exec_group(
@@ -382,7 +380,7 @@ def zig_build_impl(ctx, *, kind):
         codegen_toolchain, codegen_features = find_cc_toolchain(
             ctx,
             mandatory = True,
-            exec_group = settings.cc_codegen_exec_group,
+            exec_group = ZIG_EXEC_GROUP,
             disabled_features = ["thin_lto"],
         )
         if settings.incremental or settings.use_worker:
@@ -835,7 +833,6 @@ def zig_build_impl(ctx, *, kind):
                 ctx,
                 raw = compile_bin_output,
                 output = object_file,
-                exec_group = settings.cc_codegen_exec_group,
                 cc_toolchain = codegen_toolchain,
                 feature_configuration = codegen_features,
                 mode = settings.mode,
@@ -914,7 +911,6 @@ def zig_build_impl(ctx, *, kind):
                     ctx,
                     raw = runtime_output,
                     output = compiler_rt,
-                    exec_group = settings.cc_codegen_exec_group,
                     cc_toolchain = codegen_toolchain,
                     feature_configuration = codegen_features,
                     mode = "release_small" if runtime_release_small else "release_fast",

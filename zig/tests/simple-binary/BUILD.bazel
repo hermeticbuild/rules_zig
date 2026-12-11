@@ -41,14 +41,13 @@ zig_binary(
     visibility = ["//zig/tests:__pkg__"],
 )
 
-# Target codegen follows Zig on x86-64 even when both C++ groups run on ARM64.
+# Zig and Clang run on x86-64 while the final link runs on ARM64.
 # Per-execution-group constraints were added in Bazel 9.
 [
     zig_binary(
         name = "binary_split_exec",
         exec_group_compatible_with = {
             "zig": ["@platforms//cpu:x86_64"],
-            "cpp_compile": ["@platforms//cpu:aarch64"],
             "cpp_link": ["@platforms//cpu:aarch64"],
         },
         main = "main.zig",

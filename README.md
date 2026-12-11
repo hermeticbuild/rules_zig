@@ -159,11 +159,12 @@ corresponding `host_use_cc_toolchain_codegen` setting controls tools built for e
 Both default to false and are also available on `zig_configure*` rules.
 
 Zig 0.17.1 or later emits raw LLVM bitcode without using libLLVM. Clang then
-optimizes it and produces an object. For targets, Clang runs in the same `zig`
-execution group as the Zig compiler, including for the separate compiler runtime.
-For tools built in the exec configuration, Clang uses `cpp_compile`. Binaries, tests and shared libraries use the
-C/C++ link and libc; static libraries use the C/C++ archiver and preserve their
-member objects in `CcInfo`.
+optimizes it and produces an object in the same `zig` execution group that
+emitted the bitcode. This also applies to the separate Zig compiler runtime
+and to tools built in the exec configuration. Use the `zig` group for any
+codegen execution constraints or properties previously set on `cpp_compile`.
+Binaries, tests and shared libraries use the C/C++ link and libc; static
+libraries use the C/C++ archiver and preserve their member objects in `CcInfo`.
 
 The caller must select compatible Zig/Clang versions and align target, ABI and
 CPU settings. Backend options belong to the C/C++ toolchain; Zig options are not

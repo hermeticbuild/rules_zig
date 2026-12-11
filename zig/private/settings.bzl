@@ -166,7 +166,6 @@ def _settings_impl(ctx):
         threaded = threaded,
         use_cc_common_link = use_cc_common_link,
         use_cc_toolchain_codegen = use_cc_toolchain_codegen,
-        cc_codegen_exec_group = "cpp_compile" if is_exec_configuration else "zig",
         strip = strip,
         args = args,
     )
