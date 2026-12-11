@@ -5,7 +5,7 @@ load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts", "unittest")
 load(":util.bzl", "assert_find_action", "canonical_label")
 
 _INCREMENTAL = canonical_label("@//zig/settings:incremental")
-_PREFER_SELF_HOSTED_LINKER = canonical_label("@//zig/settings:prefer_self_hosted_linker")
+_USE_ZIG_NEW_LINKER = canonical_label("@//zig/settings:use_zig_new_linker")
 _USE_WORKER = canonical_label("@//zig/settings:use_worker")
 _VERSION = canonical_label("@zig_toolchains//:version")
 _PLATFORMS = "//command_line_option:platforms"
@@ -94,7 +94,7 @@ def _binary_test_impl(ctx):
 
 _binary_test = analysistest.make(
     _binary_test_impl,
-    config_settings = _SETTINGS | {_USE_WORKER: True, _PREFER_SELF_HOSTED_LINKER: True},
+    config_settings = _SETTINGS | {_USE_WORKER: True, _USE_ZIG_NEW_LINKER: True},
 )
 
 def _test_binary_test_impl(ctx):
@@ -138,7 +138,7 @@ def _shared_library_test_impl(ctx):
 
     return analysistest.end(env)
 
-_shared_library_test = analysistest.make(_shared_library_test_impl, config_settings = _SETTINGS | {_PREFER_SELF_HOSTED_LINKER: True})
+_shared_library_test = analysistest.make(_shared_library_test_impl, config_settings = _SETTINGS | {_USE_ZIG_NEW_LINKER: True})
 
 def _cc_binary_handoff_test_impl(ctx):
     env = analysistest.begin(ctx)
@@ -214,8 +214,6 @@ def _cc_shared_handoff_test_impl(ctx):
     env = analysistest.begin(ctx)
     target = analysistest.target_under_test(env)
     compile = assert_find_action(env, "ZigIncrementalCompile")
-    for flag in ["-fllvm", "-flld", "-fnew-linker"]:
-        asserts.false(env, flag in compile.argv)
     link = assert_find_action(env, "CppLink")
 
     objects = compile.outputs.to_list()
@@ -228,7 +226,18 @@ def _cc_shared_handoff_test_impl(ctx):
 
     return analysistest.end(env)
 
-_cc_shared_handoff_test = analysistest.make(_cc_shared_handoff_test_impl, config_settings = _CC_SETTINGS | {_PREFER_SELF_HOSTED_LINKER: True})
+_cc_shared_handoff_test = analysistest.make(_cc_shared_handoff_test_impl, config_settings = _CC_SETTINGS)
+
+def _conflicting_linkers_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    asserts.expect_failure(env, "use_zig_new_linker and use_cc_common_link are mutually exclusive")
+    return analysistest.end(env)
+
+_conflicting_linkers_test = analysistest.make(
+    _conflicting_linkers_test_impl,
+    config_settings = _CC_SETTINGS | {_USE_ZIG_NEW_LINKER: True, _INCREMENTAL: False},
+    expect_failure = True,
+)
 
 def _auxiliary_outputs_test_impl(ctx):
     env = analysistest.begin(ctx)
@@ -370,4 +379,5 @@ def incremental_test_suite(name):
         partial.make(_unsupported_execution_toolchain_test, target_under_test = "//zig/tests/incremental:binary", size = "small"),
         partial.make(_unsupported_c_sources_test, target_under_test = "//zig/tests/incremental:c_sources", size = "small"),
         partial.make(_cc_test_without_runtime_test, target_under_test = "//zig/tests/incremental:test_without_compiler_runtime", size = "small"),
+        partial.make(_conflicting_linkers_test, target_under_test = "//zig/tests/incremental:shared_library", size = "small"),
     )

@@ -39,8 +39,8 @@ THREADED_VALUES = ["multi", "single"]
 STRIP_VALUES = ["always", "never", "sometimes"]
 
 ATTRS = {
-    "prefer_self_hosted_linker": attr.label(
-        doc = "Prefer Zig's self-hosted linker for target executables on x86_64 Linux.",
+    "use_zig_new_linker": attr.label(
+        doc = "Use Zig's new ELF linker for target executables on x86_64 Linux with Zig 0.17.x.",
         mandatory = True,
     ),
     "incremental": attr.label(
@@ -155,6 +155,10 @@ def _settings_impl(ctx):
     args.extend(THREADED_ARGS[threaded])
 
     use_cc_common_link = ctx.attr.host_use_cc_common_link[BuildSettingInfo].value if is_exec_configuration else ctx.attr.use_cc_common_link[BuildSettingInfo].value
+    use_zig_new_linker = not is_exec_configuration and ctx.attr.use_zig_new_linker[BuildSettingInfo].value
+    if use_zig_new_linker and use_cc_common_link:
+        fail("use_zig_new_linker and use_cc_common_link are mutually exclusive")
+
     use_cc_toolchain_codegen = ctx.attr.host_use_cc_toolchain_codegen[BuildSettingInfo].value if is_exec_configuration else ctx.attr.use_cc_toolchain_codegen[BuildSettingInfo].value
 
     strip = _resolve_strip(ctx, ctx.attr._bazel_strip[BazelStripInfo].strip)
@@ -165,7 +169,7 @@ def _settings_impl(ctx):
 
     settings_info = ZigSettingsInfo(
         incremental = not is_exec_configuration and ctx.attr.incremental[BuildSettingInfo].value,
-        prefer_self_hosted_linker = not is_exec_configuration and ctx.attr.prefer_self_hosted_linker[BuildSettingInfo].value,
+        use_zig_new_linker = use_zig_new_linker,
         use_worker = not is_exec_configuration and ctx.attr.use_worker[BuildSettingInfo].value,
         mode = mode,
         threaded = threaded,

@@ -16,11 +16,11 @@ settings(
     host_zigopt = ":host_zigopt",
     incremental = ":incremental",
     mode = ":mode",
-    prefer_self_hosted_linker = "prefer_self_hosted_linker",
     threaded = ":threaded",
     use_cc_common_link = ":use_cc_common_link",
     use_cc_toolchain_codegen = "use_cc_toolchain_codegen",
     use_worker = ":use_worker",
+    use_zig_new_linker = "use_zig_new_linker",
     visibility = ["//visibility:public"],
     zigopt = ":zigopt",
 )
@@ -32,7 +32,7 @@ bool_flag(
 )
 
 bool_flag(
-    name = "prefer_self_hosted_linker",
+    name = "use_zig_new_linker",
     build_setting_default = False,
     visibility = ["//visibility:public"],
 )

@@ -281,7 +281,7 @@ def _common_zig_args(*, zigtoolchaininfo, settings, zigtargetinfo, args, output_
         zigtoolchaininfo = zigtoolchaininfo,
         args = args,
     )
-    if (settings.prefer_self_hosted_linker and
+    if (settings.use_zig_new_linker and
         zigtoolchaininfo.zig_version.startswith("0.17.") and
         (zigtargetinfo.triple.arch, zigtargetinfo.triple.os) == ("x86_64", "linux")):
         if output_kind == "executable":

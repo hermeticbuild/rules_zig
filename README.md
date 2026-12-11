@@ -133,11 +133,14 @@ reuse those caches without a shared cache mount. Direct actions, including
 the worker's own build, use the cache configuration above. If you also
 enable `incremental`, it takes precedence for target compilations.
 
-With Zig 0.17.x on x86-64 Linux, `--@rules_zig//zig/settings:prefer_self_hosted_linker`
+#### Zig's new ELF linker
+
+With Zig 0.17.x on x86-64 Linux, `--@rules_zig//zig/settings:use_zig_new_linker`
 uses the self-hosted code generator and new ELF linker for executables linked by Zig.
 Zig uses LLVM and LLD for shared libraries because the self-hosted linker can produce
 libraries that crash when loaded. This also applies with incremental compilation.
 Explicit `zigopt` and target `zigopts` take precedence.
+Enabling both `use_zig_new_linker` and `use_cc_common_link` fails during analysis.
 
 #### Execution Groups
 
