@@ -5,6 +5,7 @@ Collection of all active Zig build settings.
 """
 
 FIELDS = {
+    "prefer_self_hosted_linker": "Whether to prefer the self-hosted Zig linker for target executables.",
     "incremental": "Whether target compilations use experimental incremental compilation.",
     "use_worker": "Whether target compilations use a worker with private Zig caches.",
     "mode": "The Zig build mode.",

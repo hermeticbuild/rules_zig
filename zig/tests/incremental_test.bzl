@@ -5,6 +5,7 @@ load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts", "unittest")
 load(":util.bzl", "assert_find_action", "canonical_label")
 
 _INCREMENTAL = canonical_label("@//zig/settings:incremental")
+_PREFER_SELF_HOSTED_LINKER = canonical_label("@//zig/settings:prefer_self_hosted_linker")
 _USE_WORKER = canonical_label("@//zig/settings:use_worker")
 _VERSION = canonical_label("@zig_toolchains//:version")
 _PLATFORMS = "//command_line_option:platforms"
@@ -81,6 +82,8 @@ def _binary_test_impl(ctx):
     asserts.equals(env, "--incremental", compile.argv[6])
     asserts.equals(env, ["--zig-lib-dir", "--cache-dir", "--global-cache-dir"], compile.argv[7:13:2])
     asserts.true(env, "-target" in compile.argv[13:boundary])
+    for flag in ["-fno-llvm", "-fno-lld", "-fnew-linker"]:
+        asserts.true(env, flag in compile.argv[:boundary])
     asserts.equals(env, "-femit-bin=" + executable.path, compile.argv[boundary - 1])
     asserts.equals(env, "name=" + root_module_name, compile.argv[boundary + 1])
     asserts.true(env, compile.argv[boundary + 2].startswith("input="))
@@ -91,7 +94,7 @@ def _binary_test_impl(ctx):
 
 _binary_test = analysistest.make(
     _binary_test_impl,
-    config_settings = _SETTINGS | {_USE_WORKER: True},
+    config_settings = _SETTINGS | {_USE_WORKER: True, _PREFER_SELF_HOSTED_LINKER: True},
 )
 
 def _test_binary_test_impl(ctx):
@@ -126,13 +129,16 @@ def _shared_library_test_impl(ctx):
     compile = assert_find_action(env, "ZigIncrementalCompile")
 
     asserts.true(env, compile.argv.index("-target") < compile.argv.index("-dynamic"))
+    asserts.true(env, "-fllvm" in compile.argv)
+    asserts.true(env, "-flld" in compile.argv)
+    asserts.false(env, "-fnew-linker" in compile.argv)
     libraries = target[DefaultInfo].files.to_list()
     asserts.equals(env, 1, len(libraries))
     asserts.equals(env, libraries, compile.outputs.to_list())
 
     return analysistest.end(env)
 
-_shared_library_test = analysistest.make(_shared_library_test_impl, config_settings = _SETTINGS)
+_shared_library_test = analysistest.make(_shared_library_test_impl, config_settings = _SETTINGS | {_PREFER_SELF_HOSTED_LINKER: True})
 
 def _cc_binary_handoff_test_impl(ctx):
     env = analysistest.begin(ctx)
@@ -208,6 +214,8 @@ def _cc_shared_handoff_test_impl(ctx):
     env = analysistest.begin(ctx)
     target = analysistest.target_under_test(env)
     compile = assert_find_action(env, "ZigIncrementalCompile")
+    for flag in ["-fllvm", "-flld", "-fnew-linker"]:
+        asserts.false(env, flag in compile.argv)
     link = assert_find_action(env, "CppLink")
 
     objects = compile.outputs.to_list()
@@ -220,7 +228,7 @@ def _cc_shared_handoff_test_impl(ctx):
 
     return analysistest.end(env)
 
-_cc_shared_handoff_test = analysistest.make(_cc_shared_handoff_test_impl, config_settings = _CC_SETTINGS)
+_cc_shared_handoff_test = analysistest.make(_cc_shared_handoff_test_impl, config_settings = _CC_SETTINGS | {_PREFER_SELF_HOSTED_LINKER: True})
 
 def _auxiliary_outputs_test_impl(ctx):
     env = analysistest.begin(ctx)

@@ -272,7 +272,7 @@ def _references_auto_c(root_module):
                 return True
     return False
 
-def _common_zig_args(*, zigtoolchaininfo, settings, zigtargetinfo, args):
+def _common_zig_args(*, zigtoolchaininfo, settings, zigtargetinfo, args, output_kind = None):
     zig_lib_dir(
         zigtoolchaininfo = zigtoolchaininfo,
         args = args,
@@ -281,6 +281,14 @@ def _common_zig_args(*, zigtoolchaininfo, settings, zigtargetinfo, args):
         zigtoolchaininfo = zigtoolchaininfo,
         args = args,
     )
+    if (settings.prefer_self_hosted_linker and
+        zigtoolchaininfo.zig_version.startswith("0.17.") and
+        (zigtargetinfo.triple.arch, zigtargetinfo.triple.os) == ("x86_64", "linux")):
+        if output_kind == "executable":
+            args.add_all(["-fno-llvm", "-fno-lld", "-fnew-linker"])
+        elif output_kind == "shared_library":
+            # Zig 0.17's self-hosted ELF linker can produce shared libraries that crash on load.
+            args.add_all(["-fllvm", "-flld"])
     zig_settings(
         settings = settings,
         args = args,
@@ -611,6 +619,7 @@ def zig_build_impl(ctx, *, kind):
         settings = settings,
         zigtargetinfo = zigtargetinfo,
         args = args,
+        output_kind = output_kind,
     )
 
     if emit_raw_ir:

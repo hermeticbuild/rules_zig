@@ -39,6 +39,10 @@ THREADED_VALUES = ["multi", "single"]
 STRIP_VALUES = ["always", "never", "sometimes"]
 
 ATTRS = {
+    "prefer_self_hosted_linker": attr.label(
+        doc = "Prefer Zig's self-hosted linker for target executables on x86_64 Linux.",
+        mandatory = True,
+    ),
     "incremental": attr.label(
         doc = "Whether to use experimental incremental compilation for target compilations.",
         mandatory = True,
@@ -161,6 +165,7 @@ def _settings_impl(ctx):
 
     settings_info = ZigSettingsInfo(
         incremental = not is_exec_configuration and ctx.attr.incremental[BuildSettingInfo].value,
+        prefer_self_hosted_linker = not is_exec_configuration and ctx.attr.prefer_self_hosted_linker[BuildSettingInfo].value,
         use_worker = not is_exec_configuration and ctx.attr.use_worker[BuildSettingInfo].value,
         mode = mode,
         threaded = threaded,
