@@ -159,9 +159,10 @@ corresponding `host_use_cc_toolchain_codegen` setting controls tools built for e
 Both default to false and are also available on `zig_configure*` rules.
 
 Zig 0.17.1 or later emits raw LLVM bitcode without using libLLVM. Clang then
-optimizes the bitcode and produces an object in the same `zig` execution group.
-This keeps code generation on the same execution platform as Zig, just as when
-Zig calls libLLVM directly.
+optimizes it and produces an object in the `zig_cpp_compile` execution group.
+Like Zig's built-in libLLVM backend, Clang runs on a platform that supports
+the Zig SDK. Bazel resolves `zig` and `zig_cpp_compile` independently, so
+set any shared `exec_group_compatible_with` constraints on both groups.
 
 The caller must select compatible Zig/Clang versions and align target, ABI and
 CPU settings. Backend options belong to the C/C++ toolchain; Zig options are not

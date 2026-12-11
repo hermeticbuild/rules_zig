@@ -60,7 +60,6 @@ bzl_library(
     visibility = ["//zig:__subpackages__"],
     deps = [
         "cc_common",
-        ":exec_groups",
         ":semver",
     ],
 )
