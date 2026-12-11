@@ -110,6 +110,20 @@ jobs:
           tagFilters: ${{ matrix.tagFilters }}
           buildbuddyApiKey: ${{ secrets.BUILDBUDDY_API_KEY || '' }}
 
+      - name: Check codegen execution platforms
+        # aquery exposes the platform assigned to each action in the split-execution fixture.
+        if: matrix.os == 'ubuntu-latest' && matrix.folder == '.' && matrix.bazelVersion == fromJSON(needs.matrix-prep-bazelversion.outputs.bazelversions)[0]
+        shell: bash
+        run: |
+          bazel aquery --noinclude_artifacts --noinclude_commandline --output=jsonproto \
+            'mnemonic("ZigEmitBitcode|ZigCompilerRuntime|ZigClangCompile", deps(//zig/tests:cc_codegen_test_split_exec))' |
+            jq -e '[.actions[] | [.mnemonic, .executionPlatform]] | sort == [
+              ["ZigClangCompile", "//zig/tests/platforms:aarch64-linux"],
+              ["ZigClangCompile", "//zig/tests/platforms:aarch64-linux"],
+              ["ZigCompilerRuntime", "//zig/tests/platforms:x86_64-linux"],
+              ["ZigEmitBitcode", "//zig/tests/platforms:x86_64-linux"]
+            ]'
+
       - name: Test incremental compilation
         # Bazel 8.4.1 crashes in WorkerFilesHash on the Zig SDK directory input.
         # Keep execution on current Bazel; analysis runs across Bazel versions.
