@@ -63,6 +63,14 @@ ATTRS = {
         doc = "Whether to use cc_common.link to link zig binaries and shared libraries in the host configuration.",
         mandatory = True,
     ),
+    "use_cc_toolchain_codegen": attr.label(
+        doc = "Whether to use the C/C++ toolchain for Zig machine-code generation.",
+        mandatory = True,
+    ),
+    "host_use_cc_toolchain_codegen": attr.label(
+        doc = "Whether to use the C/C++ toolchain for Zig machine-code generation in the host configuration.",
+        mandatory = True,
+    ),
     "threaded": attr.label(
         doc = "The Zig multi- or single-threaded setting.",
         mandatory = True,
@@ -143,6 +151,7 @@ def _settings_impl(ctx):
     args.extend(THREADED_ARGS[threaded])
 
     use_cc_common_link = ctx.attr.host_use_cc_common_link[BuildSettingInfo].value if is_exec_configuration else ctx.attr.use_cc_common_link[BuildSettingInfo].value
+    use_cc_toolchain_codegen = ctx.attr.host_use_cc_toolchain_codegen[BuildSettingInfo].value if is_exec_configuration else ctx.attr.use_cc_toolchain_codegen[BuildSettingInfo].value
 
     strip = _resolve_strip(ctx, ctx.attr._bazel_strip[BazelStripInfo].strip)
     if strip:
@@ -156,6 +165,7 @@ def _settings_impl(ctx):
         mode = mode,
         threaded = threaded,
         use_cc_common_link = use_cc_common_link,
+        use_cc_toolchain_codegen = use_cc_toolchain_codegen,
         strip = strip,
         args = args,
     )

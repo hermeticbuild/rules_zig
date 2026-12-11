@@ -20,7 +20,10 @@ def _llvm_ir_compile(
         progress_message = "Compiling LLVM IR %{label}"):
     """Compile LLVM IR using the C/C++ toolchain.
 
-    The toolchain and compilation flags select native or bitcode output.
+    -x ir skips Clang's source frontend, not its optimization pipeline.
+    With -flto, compilation runs the prelink pipeline and emits bitcode;
+    machine-code generation is deferred to the LTO backend.
+
     With the thin_lto feature, also emit indexing bitcode when requested and
     register the object for rules_cc's ThinLTO indexing and backend actions.
 

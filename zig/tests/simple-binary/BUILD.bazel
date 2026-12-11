@@ -1,3 +1,4 @@
+load("@bazel_features//:features.bzl", "bazel_features")
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_zig//zig:defs.bzl", "zig_binary")
 
@@ -31,3 +32,28 @@ zig_binary(
     visibility = ["//zig/tests:__pkg__"],
     deps = [":native_link_flags"],
 )
+
+zig_binary(
+    name = "binary_no_compiler_runtime",
+    compiler_runtime = "exclude",
+    main = "main.zig",
+    tags = ["manual"],
+    visibility = ["//zig/tests:__pkg__"],
+)
+
+# Zig runs on x86-64 and Clang on ARM64, both targeting x86-64.
+# Per-execution-group constraints were added in Bazel 9.
+[
+    zig_binary(
+        name = "binary_split_exec",
+        exec_group_compatible_with = {
+            "zig": ["@platforms//cpu:x86_64"],
+            "cpp_compile": ["@platforms//cpu:aarch64"],
+            "cpp_link": ["@platforms//cpu:x86_64"],
+        },
+        main = "main.zig",
+        tags = ["manual"],
+        visibility = ["//zig/tests:__pkg__"],
+    )
+    for _ in ([None] if bazel_features.cc.cc_common_is_in_rules_cc else [])
+]

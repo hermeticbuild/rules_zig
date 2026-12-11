@@ -1,0 +1,296 @@
+load("@bazel_features//:features.bzl", "bazel_features")
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("@rules_zig//zig:defs.bzl", "zig_binary", "zig_configure", "zig_configure_binary", "zig_configure_test", "zig_shared_library", "zig_static_library", "zig_test")
+load(":exec_test.bzl", "exec_test", "lto_test")
+
+cc_library(
+    name = "add",
+    srcs = ["add.c"],
+    tags = ["manual"],
+)
+
+exec_test(
+    name = "host_binary",
+    actual = "binary",
+    tags = ["manual"],
+)
+
+zig_configure_test(
+    name = "host_codegen_test",
+    size = "small",
+    actual = "host_binary",
+    extra_toolchains = [
+        "@llvm//toolchain:linux_x86_64_to_linux_x86_64",
+        "@llvm//toolchain:macos_aarch64_to_macos_aarch64",
+        "@llvm//toolchain:macos_x86_64_to_macos_x86_64",
+    ],
+    host_use_cc_toolchain_codegen = 1,
+    target_compatible_with = select({
+        "@platforms//os:linux": ["@platforms//cpu:x86_64"],
+        "@platforms//os:macos": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }),
+    use_cc_toolchain_codegen = 0,
+    zig_version = "0.17.1",
+)
+
+zig_binary(
+    name = "binary",
+    srcs = ["math.zig"],
+    features = ["-thin_lto"],
+    main = "main.zig",
+    tags = ["manual"],
+    deps = ["add"],
+)
+
+zig_test(
+    name = "test",
+    features = ["-thin_lto"],
+    main = "math.zig",
+    tags = ["manual"],
+    deps = ["add"],
+)
+
+zig_static_library(
+    name = "static",
+    compiler_runtime = "include",
+    features = ["-thin_lto"],
+    main = "math.zig",
+    tags = ["manual"],
+    deps = ["add"],
+)
+
+zig_shared_library(
+    name = "shared",
+    features = ["-thin_lto"],
+    main = "math.zig",
+    tags = ["manual"],
+    deps = ["add"],
+)
+
+[
+    cc_test(
+        name = kind + "_test_actual",
+        srcs = ["consumer.c"],
+        features = ["-thin_lto"],
+        tags = ["manual"],
+        deps = [kind],
+    )
+    for kind in [
+        "static",
+        "shared",
+    ]
+]
+
+[
+    zig_configure_test(
+        name = "test_" + mode if kind == "test" else kind + "_" + mode + "_test",
+        size = "small",
+        actual = "test" if kind == "test" else kind + "_test_actual",
+        extra_toolchains = [
+            "@llvm//toolchain:linux_x86_64_to_linux_x86_64",
+            "@llvm//toolchain:macos_aarch64_to_macos_aarch64",
+            "@llvm//toolchain:macos_x86_64_to_macos_x86_64",
+        ],
+        mode = mode,
+        target_compatible_with = select({
+            "@platforms//os:linux": ["@platforms//cpu:x86_64"],
+            "@platforms//os:macos": [],
+            "//conditions:default": ["@platforms//:incompatible"],
+        }),
+        use_cc_toolchain_codegen = 1,
+        zig_version = "0.17.1",
+    )
+    for kind in [
+        "test",
+        "static",
+        "shared",
+    ]
+    for mode in ([
+        "debug",
+        "release_safe",
+        "release_fast",
+        "release_small",
+    ] if kind == "test" else ["release_fast"])
+]
+
+zig_binary(
+    name = "safety",
+    # Keep the source locations checked by check.sh, without changing global --strip.
+    features = [
+        "-thin_lto",
+        "-strip_debug_symbols",
+    ],
+    main = "safety.zig",
+    tags = ["manual"],
+    zigopts = ["-fno-strip"],
+)
+
+[
+    zig_configure_binary(
+        name = kind + "_" + mode,
+        actual = kind,
+        extra_toolchains = [
+            "@llvm//toolchain:linux_x86_64_to_linux_x86_64",
+            "@llvm//toolchain:macos_aarch64_to_macos_aarch64",
+            "@llvm//toolchain:macos_x86_64_to_macos_x86_64",
+        ],
+        mode = mode,
+        tags = ["manual"],
+        # This fixture does not yet provide a dSYM for macOS panic source locations.
+        target_compatible_with = [
+            "@platforms//os:linux",
+            "@platforms//cpu:x86_64",
+        ] if kind == "safety" else select({
+            "@platforms//os:linux": ["@platforms//cpu:x86_64"],
+            "@platforms//os:macos": [],
+            "//conditions:default": ["@platforms//:incompatible"],
+        }),
+        use_cc_toolchain_codegen = 1,
+        zig_version = "0.17.1",
+    )
+    for kind in [
+        "binary",
+        "safety",
+    ]
+    for mode in ([
+        "debug",
+        "release_safe",
+    ] if kind == "safety" else ["release_fast"])
+]
+
+[
+    sh_test(
+        name = kind + "_" + mode + "_test",
+        size = "small",
+        srcs = ["check.sh"],
+        args = [
+            "safety" if kind == "safety" else "run",
+            "$(rootpath " + kind + "_" + mode + ")",
+        ],
+        data = [kind + "_" + mode],
+    )
+    for kind in [
+        "binary",
+        "safety",
+    ]
+    for mode in ([
+        "debug",
+        "release_safe",
+    ] if kind == "safety" else ["release_fast"])
+]
+
+zig_static_library(
+    name = "ir_only",
+    emit_bin = False,
+    emit_llvm_ir = True,
+    features = ["-thin_lto"],
+    main = "math.zig",
+    tags = ["manual"],
+)
+
+zig_static_library(
+    name = "bc_only",
+    emit_bin = False,
+    emit_llvm_bc = True,
+    features = ["-thin_lto"],
+    main = "math.zig",
+    tags = ["manual"],
+)
+
+[
+    filegroup(
+        name = "raw_" + kind,
+        srcs = [kind + "_only_configured"],
+        output_group = "llvm_" + kind,
+    )
+    for kind in [
+        "ir",
+        "bc",
+    ]
+]
+
+[
+    zig_configure(
+        name = kind + "_only_configured",
+        actual = kind + "_only",
+        extra_toolchains = [
+            "@llvm//toolchain:linux_x86_64_to_linux_x86_64",
+            "@llvm//toolchain:macos_aarch64_to_macos_aarch64",
+            "@llvm//toolchain:macos_x86_64_to_macos_x86_64",
+        ],
+        tags = ["manual"],
+        target_compatible_with = select({
+            "@platforms//os:linux": ["@platforms//cpu:x86_64"],
+            "@platforms//os:macos": [],
+            "//conditions:default": ["@platforms//:incompatible"],
+        }),
+        use_cc_toolchain_codegen = 1,
+        zig_version = "0.17.1",
+    )
+    for kind in [
+        "ir",
+        "bc",
+    ]
+]
+
+# The same C consumer exercises native compiler-rt alongside each LTO route.
+zig_static_library(
+    name = "static_lto",
+    compiler_runtime = "include",
+    main = "math.zig",
+    tags = ["manual"],
+    deps = ["add"],
+)
+
+cc_test(
+    name = "static_lto_test_actual",
+    srcs = ["consumer.c"],
+    linkstatic = True,
+    tags = ["manual"],
+    deps = ["static_lto"],
+)
+
+[
+    lto_test(
+        name = "lto_" + lto + "_actual",
+        actual = "static_lto_test_actual",
+        lto = lto,
+        tags = ["manual"],
+    )
+    for lto in [
+        "full",
+        "thin",
+        "distributed",
+    ]
+]
+
+[
+    zig_configure_test(
+        name = "lto_" + lto + "_test",
+        size = "small",
+        actual = "lto_" + lto + "_actual",
+        extra_toolchains = [
+            "@llvm//toolchain:linux_x86_64_to_linux_x86_64",
+            "@llvm//toolchain:macos_aarch64_to_macos_aarch64",
+            "@llvm//toolchain:macos_x86_64_to_macos_x86_64",
+        ],
+        mode = "release_fast",
+        target_compatible_with = ([
+            "@platforms//os:linux",
+            "@platforms//cpu:x86_64",
+        ] if bazel_features.cc.cc_common_is_in_rules_cc else ["@platforms//:incompatible"]) if lto == "distributed" else select({
+            "@platforms//os:linux": ["@platforms//cpu:x86_64"],
+            "@platforms//os:macos": [],
+            "//conditions:default": ["@platforms//:incompatible"],
+        }),
+        use_cc_toolchain_codegen = 1,
+        zig_version = "0.17.1",
+    )
+    for lto in [
+        "full",
+        "thin",
+        "distributed",
+    ]
+]

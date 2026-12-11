@@ -151,6 +151,49 @@ configure Zig compilation and carry the library requirements to the final link.
 `use_cc_common_link` enables libc in the Zig compilation so the C runtime can
 call Zig's C ABI `main`. Use Zig's own linker for libc-free executables.
 
+#### C/C++ Toolchain Code Generation
+
+`--@rules_zig//zig/settings:use_cc_toolchain_codegen` delegates Zig machine-code
+generation to the resolved C/C++ toolchain's Clang (GNU-style driver). The
+corresponding `host_use_cc_toolchain_codegen` setting controls tools built for execution.
+Both default to false and are also available on `zig_configure*` rules.
+
+Zig 0.17.1 or later emits raw LLVM bitcode without using libLLVM. Clang then
+optimizes it and produces an object in the `cpp_compile` execution group,
+independently of the Zig SDK's execution constraints. The separate Zig compiler
+runtime follows the same route. Binaries, tests and shared libraries use the
+C/C++ link and libc; static libraries use the C/C++ archiver and preserve their
+member objects in `CcInfo`.
+
+The caller must select compatible Zig/Clang versions and align target, ABI and
+CPU settings. Backend options belong to the C/C++ toolchain; Zig options are not
+translated into arbitrary Clang flags. This path uses Clang's optimization
+pipeline, retaining function merging;
+it does not promise identical code or performance to Zig's libLLVM pipeline.
+
+Compilation uses `build-obj`/`test-obj`, so `builtin.output_mode` is `.Obj`.
+LLVM output groups expose raw IR before Clang optimization. Auxiliary-only
+static-library targets (`emit_bin = False`) skip native compilation and linking.
+Assembly output, incremental/worker compilation, embedded C sources, custom
+linker scripts and Zig fuzzing instrumentation (`-ffuzz`) are currently
+unsupported. Build C sources in `cc_library` dependencies.
+
+ThreadSanitizer and trace-pc-guard coverage require configuring both Zig's
+instrumentation options and the C/C++ toolchain's corresponding passes and
+runtimes. Zig options are not translated into C/C++ sanitizer flags.
+
+Without the `thin_lto` feature, matching C/C++ compile and link options such as
+`--copt=-flto=full --linkopt=-flto=full` select linker-managed LTO. Use
+`-flto=thin` for linker-managed ThinLTO. Configure LTO through the C/C++ toolchain
+or options, not Zig's `-flto` option.
+
+With `thin_lto`, the main module keeps the existing distributed ThinLTO path.
+The separate compiler-rt remains native in all modes. Codegen without that
+feature supports Bazel 8 and does not require the private ThinLTO providers.
+
+This setting avoids libLLVM in the selected Zig code-generation actions. It
+does not change SDK construction or C translation, or imply an LLVM-free SDK.
+
 #### Cross-language ThinLTO
 
 `--features=thin_lto` enables ThinLTO for Zig targets when the resolved C/C++

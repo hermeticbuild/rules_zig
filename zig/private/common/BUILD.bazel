@@ -25,6 +25,7 @@ bzl_library(
     visibility = ["//zig:__subpackages__"],
     deps = [
         ":bazel_builtin",
+        ":cc_codegen",
         ":cdeps",
         ":csrcs",
         ":data",
@@ -54,6 +55,16 @@ bzl_library(
 )
 
 bzl_library(
+    name = "cc_codegen",
+    srcs = ["cc_codegen.bzl"],
+    visibility = ["//zig:__subpackages__"],
+    deps = [
+        "cc_common",
+        ":semver",
+    ],
+)
+
+bzl_library(
     name = "cc_common",
     srcs = ["cc_common.bzl"],
     visibility = ["//zig:__subpackages__"],
@@ -69,6 +80,7 @@ bzl_library(
     srcs = ["thin_lto.bzl"],
     visibility = ["//zig:__subpackages__"],
     deps = [
+        "cc_codegen",
         "cc_common",
         "semver",
         "@bazel_features//:features",
@@ -197,6 +209,7 @@ filegroup(
         ":BUILD.bazel",
         ":bazel_builtin.bzl",
         ":bazel_builtin.zig.tpl",
+        ":cc_codegen.bzl",
         ":cc_common.bzl",
         ":cdeps.bzl",
         ":csrcs.bzl",
