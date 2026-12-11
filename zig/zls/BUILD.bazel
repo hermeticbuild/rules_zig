@@ -102,7 +102,7 @@ bzl_library(
         ":zls_write_build_config",
         ":zls_write_runner_zig_src",
         "//zig:defs",
-        "@aspect_bazel_lib//lib:utils",
+        "@bazel_lib//lib:utils",
         "@bazel_skylib//rules:expand_template",
     ],
 )
@@ -130,7 +130,7 @@ bzl_library(
     name = "zls_write_runner_zig_src",
     srcs = ["zls_write_runner_zig_src.bzl"],
     visibility = ["//visibility:public"],
-    deps = ["@aspect_bazel_lib//lib:paths"],
+    deps = ["@bazel_lib//lib:paths"],
 )
 
 bzl_library(
