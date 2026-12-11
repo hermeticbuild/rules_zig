@@ -159,12 +159,9 @@ corresponding `host_use_cc_toolchain_codegen` setting controls tools built for e
 Both default to false and are also available on `zig_configure*` rules.
 
 Zig 0.17.1 or later emits raw LLVM bitcode without using libLLVM. Clang then
-optimizes it and produces an object. By default, Clang uses the independent
-`cpp_compile` execution group. Set
-`--@rules_zig//zig/settings:cc_codegen_exec_group=cpp_link` to run target Clang
-code generation on the final C/C++ link's execution platform. This applies to
-both the application and the separate Zig compiler runtime. Host tools keep
-using `cpp_compile`. Binaries, tests and shared libraries use the
+optimizes it and produces an object. For targets, Clang runs in the same `zig`
+execution group as the Zig compiler, including for the separate compiler runtime.
+For tools built in the exec configuration, Clang uses `cpp_compile`. Binaries, tests and shared libraries use the
 C/C++ link and libc; static libraries use the C/C++ archiver and preserve their
 member objects in `CcInfo`.
 

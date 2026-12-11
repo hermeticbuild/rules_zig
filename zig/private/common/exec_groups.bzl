@@ -4,12 +4,12 @@ ZIG_EXEC_GROUP = "zig"
 ZIG_TOOLCHAIN_TYPE = "//zig:toolchain_type"
 TRANSLATE_C_TOOLCHAIN_TYPE = "//zig/translate-c:toolchain_type"
 
-ZIG_EXEC_GROUPS = {
-    ZIG_EXEC_GROUP: exec_group(toolchains = [
-        ZIG_TOOLCHAIN_TYPE,
-        config_common.toolchain_type(TRANSLATE_C_TOOLCHAIN_TYPE, mandatory = False),
-    ]),
-}
+ZIG_EXEC_TOOLCHAINS = [
+    ZIG_TOOLCHAIN_TYPE,
+    config_common.toolchain_type(TRANSLATE_C_TOOLCHAIN_TYPE, mandatory = False),
+]
+
+ZIG_EXEC_GROUPS = {ZIG_EXEC_GROUP: exec_group(toolchains = ZIG_EXEC_TOOLCHAINS)}
 
 def zig_exec_group_toolchain(ctx):
     return ctx.exec_groups[ZIG_EXEC_GROUP].toolchains[ZIG_TOOLCHAIN_TYPE].zigtoolchaininfo

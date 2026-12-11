@@ -2,7 +2,7 @@
 
 load("@bazel_skylib//lib:paths.bzl", "paths")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
-load("//zig/private:settings.bzl", "CC_CODEGEN_EXEC_GROUPS", "MODE_VALUES", "THREADED_VALUES")
+load("//zig/private:settings.bzl", "MODE_VALUES", "THREADED_VALUES")
 
 DOC = """\
 Transitions a target and its dependencies to a different configuration.
@@ -117,8 +117,6 @@ def _zig_transition_impl(settings, attr):
         result["//zig/settings:use_cc_toolchain_codegen"] = attr.use_cc_toolchain_codegen == 1
     if attr.host_use_cc_toolchain_codegen != -1:
         result["//zig/settings:host_use_cc_toolchain_codegen"] = attr.host_use_cc_toolchain_codegen == 1
-    if attr.cc_codegen_exec_group:
-        result["//zig/settings:cc_codegen_exec_group"] = attr.cc_codegen_exec_group
     if attr.mode:
         result["//zig/settings:mode"] = attr.mode
     if attr.host_mode:
@@ -147,7 +145,6 @@ _zig_transition = transition(
         "//zig/settings:host_use_cc_common_link",
         "//zig/settings:use_cc_toolchain_codegen",
         "//zig/settings:host_use_cc_toolchain_codegen",
-        "//zig/settings:cc_codegen_exec_group",
         "//zig/settings:mode",
         "//zig/settings:host_mode",
         "//zig/settings:threaded",
@@ -165,7 +162,6 @@ _zig_transition = transition(
         "//zig/settings:host_use_cc_common_link",
         "//zig/settings:use_cc_toolchain_codegen",
         "//zig/settings:host_use_cc_toolchain_codegen",
-        "//zig/settings:cc_codegen_exec_group",
         "//zig/settings:mode",
         "//zig/settings:host_mode",
         "//zig/settings:threaded",
@@ -232,10 +228,6 @@ def _make_attrs(*, executable):
             doc = "Use the resolved Clang C/C++ toolchain for Zig machine-code generation and linking in the host configuration. -1 preserves the current setting, 0 disables it, and 1 enables it.",
             values = [-1, 0, 1],
             default = -1,
-        ),
-        "cc_codegen_exec_group": attr.string(
-            doc = "Execution group for target Clang code generation. Use `cpp_compile` for independent placement or `cpp_link` to follow the final C/C++ link.",
-            values = CC_CODEGEN_EXEC_GROUPS,
         ),
         "mode": attr.string(
             doc = "The build mode setting, corresponds to the `-O` Zig compiler flag. `auto` follows Bazel's `--compilation_mode`.",

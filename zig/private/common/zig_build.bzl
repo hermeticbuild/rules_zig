@@ -19,7 +19,8 @@ load("//zig/private/common:data.bzl", "zig_collect_data", "zig_create_runfiles")
 load("//zig/private/common:escape_label.bzl", "escape_label")
 load(
     "//zig/private/common:exec_groups.bzl",
-    "ZIG_EXEC_GROUPS",
+    "ZIG_EXEC_GROUP",
+    "ZIG_EXEC_TOOLCHAINS",
     "ZIG_TOOLCHAIN_TYPE",
     "translate_c_exec_group_toolchain",
     "zig_exec_group_action_kwargs",
@@ -232,8 +233,9 @@ TOOLCHAINS = [
     "//zig/target:toolchain_type",
 ] + use_cc_toolchain(mandatory = False)
 
-EXEC_GROUPS = ZIG_EXEC_GROUPS | {
-    # Native code generation can run independently of the Zig SDK's platform.
+EXEC_GROUPS = {
+    ZIG_EXEC_GROUP: exec_group(toolchains = ZIG_EXEC_TOOLCHAINS + use_cc_toolchain(mandatory = False)),
+    # Keep independent Clang placement for tools built in the exec configuration.
     "cpp_compile": exec_group(toolchains = use_cc_toolchain(mandatory = False)),
     # cc_common.link uses this group when it is declared. Require the Zig SDK
     # so its execution constraints also apply to the final C/C++ link.

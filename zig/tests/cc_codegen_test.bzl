@@ -92,7 +92,6 @@ _exclude_runtime_test = analysistest.make(_exclude_runtime_test_impl, config_set
     canonical_label("@//zig/settings:mode"): "release_small",
 })
 
-# check_cc_codegen_placement.sh also checks Bazel's assigned execution platforms.
 def _split_exec_test_impl(ctx):
     env = analysistest.begin(ctx)
     emit = assert_find_action(env, "ZigEmitBitcode")
@@ -103,10 +102,10 @@ def _split_exec_test_impl(ctx):
     compiles = [action for action in analysistest.target_actions(env) if action.mnemonic == "ZigClangCompile"]
     asserts.equals(env, 2, len(compiles))
     for action in compiles:
-        asserts.true(env, action.argv[0].endswith("llvm-toolchain-minimal-linux-{}/bin/clang".format(ctx.attr.clang_arch)), action.argv[0])
+        asserts.true(env, "llvm-toolchain-minimal-linux-amd64/" in action.argv[0], action.argv[0])
     return analysistest.end(env)
 
-_split_exec_test = analysistest.make(_split_exec_test_impl, attrs = {"clang_arch": attr.string(mandatory = True)}, config_settings = _SETTINGS | {
+_split_exec_test = analysistest.make(_split_exec_test_impl, config_settings = _SETTINGS | {
     "//command_line_option:extra_execution_platforms": [
         canonical_label("@//zig/tests/platforms:x86_64-linux"),
         canonical_label("@//zig/tests/platforms:aarch64-linux"),
@@ -200,8 +199,7 @@ def cc_codegen_test_suite(name):
         ("runtime_mode", _runtime_mode_test, "//zig/tests/simple-binary:binary", {"message": "cannot be combined with Zig option '--debug-rt=Debug'"}),
         ("assembly", _assembly_test, "//zig/tests/emit-attr:binary_emit_asm", {"message": "does not support linker_script or auxiliary assembly output"}),
     ] + ([
-        ("split_exec", _split_exec_test, "//zig/tests/simple-binary:binary_split_exec", {"clang_arch": "arm64"}),
-        ("split_exec_link", _split_exec_test, "//zig/tests/simple-binary:binary_split_exec", {"clang_arch": "amd64"}),
+        ("split_exec", _split_exec_test, "//zig/tests/simple-binary:binary_split_exec", {}),
         ("distributed_lto", _distributed_lto_test, "//zig/tests/simple-binary:binary", {}),
     ] if bazel_features.cc.cc_common_is_in_rules_cc else []):
         test_name = name + "_" + suffix
@@ -210,11 +208,10 @@ def cc_codegen_test_suite(name):
             name = test_name,
             size = "small",
             actual = test_name + "_actual",
-            cc_codegen_exec_group = "cpp_link" if suffix in ("split_exec_link", "host_enabled", "disabled") else None,
             extra_toolchains = ["@llvm//toolchain:linux_x86_64_to_linux_x86_64"] + ([
                 "@llvm//toolchain:linux_aarch64_to_linux_x86_64",
                 "@llvm//toolchain:linux_aarch64_to_linux_aarch64",
-            ] if test_rule == _split_exec_test else []),
+            ] if suffix == "split_exec" else []),
             target_compatible_with = [
                 "@platforms//os:linux",
                 "@platforms//cpu:x86_64",

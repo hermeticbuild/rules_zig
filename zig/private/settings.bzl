@@ -14,8 +14,6 @@ You can build the settings target to obtain a JSON file
 capturing all configured Zig build settings.
 """
 
-CC_CODEGEN_EXEC_GROUPS = ["cpp_compile", "cpp_link"]
-
 MODE_ARGS = {
     "debug": ["-O", "Debug"],
     "release_safe": ["-O", "ReleaseSafe"],
@@ -67,10 +65,6 @@ ATTRS = {
     ),
     "use_cc_toolchain_codegen": attr.label(
         doc = "Whether to use the C/C++ toolchain for Zig machine-code generation.",
-        mandatory = True,
-    ),
-    "cc_codegen_exec_group": attr.label(
-        doc = "Execution group for target Clang code generation.",
         mandatory = True,
     ),
     "host_use_cc_toolchain_codegen": attr.label(
@@ -172,7 +166,7 @@ def _settings_impl(ctx):
         threaded = threaded,
         use_cc_common_link = use_cc_common_link,
         use_cc_toolchain_codegen = use_cc_toolchain_codegen,
-        cc_codegen_exec_group = "cpp_compile" if is_exec_configuration else ctx.attr.cc_codegen_exec_group[BuildSettingInfo].value,
+        cc_codegen_exec_group = "cpp_compile" if is_exec_configuration else "zig",
         strip = strip,
         args = args,
     )
