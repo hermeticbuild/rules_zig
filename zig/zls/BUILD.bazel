@@ -121,8 +121,9 @@ bzl_library(
         "//zig/private/providers:zig_module_info",
         "//zig/private/providers:zig_target_info",
         "//zig/translate-c:toolchain",
-        "@rules_cc//cc:find_cc_toolchain_bzl",
-        "@rules_cc//cc/common",
+        "@rules_cc//cc:find_cc_toolchain",
+        "@rules_cc//cc/common:cc_common",
+        "@rules_cc//cc/common:cc_info",
     ],
 )
 
