@@ -13,8 +13,6 @@ _TOOLCHAINS = "//command_line_option:extra_toolchains"
 _LINUX = canonical_label("@//zig/tests/platforms:x86_64-linux")
 
 # Keep positive cases independent of the SDK selected by the surrounding CI job.
-# In particular, a Windows target must still use a supported execution toolchain
-# when checking the target-OS restriction.
 _SETTINGS = {
     _INCREMENTAL: True,
     _USE_WORKER: False,
@@ -312,7 +310,11 @@ def _unsupported_os_test_impl(ctx):
 
 _unsupported_os_test = analysistest.make(
     _unsupported_os_test_impl,
-    config_settings = _SETTINGS | {_PLATFORMS: canonical_label("@//zig/tests/platforms:x86_64-windows")},
+    config_settings = _SETTINGS | {
+        _PLATFORMS: canonical_label("@//zig/tests/platforms:x86_64-windows"),
+        # Bazel also considers the host for execution. Use a host with a POSIX worker.
+        "//command_line_option:host_platform": _LINUX,
+    },
     expect_failure = True,
 )
 
