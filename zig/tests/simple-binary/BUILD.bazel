@@ -31,3 +31,33 @@ zig_binary(
     visibility = ["//zig/tests:__pkg__"],
     deps = [":native_link_flags"],
 )
+
+zig_binary(
+    name = "binary_zigopts_release_small",
+    main = "main.zig",
+    tags = ["manual"],
+    visibility = ["//zig/tests:__pkg__"],
+    zigopts = [
+        "-O",
+        "ReleaseSmall",
+    ],
+)
+
+zig_binary(
+    name = "binary_zigopts_release_small_no_strip",
+    main = "main.zig",
+    tags = ["manual"],
+    visibility = ["//zig/tests:__pkg__"],
+    zigopts = [
+        "-OReleaseSmall",
+        "-fno-strip",
+    ],
+)
+
+zig_binary(
+    name = "binary_zigopts_debug",
+    main = "main.zig",
+    tags = ["manual"],
+    visibility = ["//zig/tests:__pkg__"],
+    zigopts = ["-ODebug"],
+)

@@ -115,6 +115,40 @@ diff_test(
     file2 = ":binary_x86_64-windows_arch.actual",
 )
 
+zig_binary(
+    name = "binary_debug_info",
+    main = "main.zig",
+    tags = ["manual"],
+    zigopts = ["-fno-strip"],
+)
+
+zig_configure_binary(
+    name = "binary_debug_info_x86_64-windows",
+    actual = ":binary_debug_info",
+    tags = ["manual"],
+    target = ":x86_64-windows",
+)
+
+filegroup(
+    name = "binary_x86_64-windows_pdb",
+    srcs = [":binary_debug_info_x86_64-windows"],
+    output_group = "pdb",
+)
+
+genrule(
+    name = "binary_x86_64-windows_pdb_magic",
+    srcs = [":binary_x86_64-windows_pdb"],
+    outs = ["binary_x86_64-windows_pdb_magic.actual"],
+    cmd = "head -c 24 $(SRCS) > $(OUTS)",
+)
+
+diff_test(
+    name = "binary_x86_64-windows_pdb_test",
+    size = "small",
+    file1 = ":binary_x86_64-windows_pdb_magic.expected",
+    file2 = ":binary_x86_64-windows_pdb_magic.actual",
+)
+
 # ----------------------------------------------------------
 # zig_configure_test
 
