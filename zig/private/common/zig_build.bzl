@@ -613,6 +613,15 @@ def zig_build_impl(ctx, *, kind):
         args = args,
     )
 
+    if (settings.use_zig_new_linker and
+        zigtoolchaininfo.zig_version.startswith("0.17.") and
+        (zigtargetinfo.triple.arch, zigtargetinfo.triple.os) == ("x86_64", "linux")):
+        if output_kind == "executable":
+            args.add_all(["-fno-llvm", "-fno-lld", "-fnew-linker"])
+        elif output_kind == "shared_library":
+            # Zig 0.17's self-hosted ELF linker can produce shared libraries that crash on load.
+            args.add_all(["-fllvm", "-flld"])
+
     if emit_raw_ir:
         # Zig 0.17 emits raw bitcode as a diagnostic dump. Disable its regular
         # object output and leave LLVM optimization to the C/C++ toolchain.

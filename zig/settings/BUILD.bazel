@@ -13,6 +13,7 @@ settings(
     host_threaded = ":host_threaded",
     host_use_cc_common_link = ":host_use_cc_common_link",
     host_use_cc_toolchain_codegen = "host_use_cc_toolchain_codegen",
+    host_use_zig_new_linker = "host_use_zig_new_linker",
     host_zigopt = ":host_zigopt",
     incremental = ":incremental",
     mode = ":mode",
@@ -20,12 +21,25 @@ settings(
     use_cc_common_link = ":use_cc_common_link",
     use_cc_toolchain_codegen = "use_cc_toolchain_codegen",
     use_worker = ":use_worker",
+    use_zig_new_linker = "use_zig_new_linker",
     visibility = ["//visibility:public"],
     zigopt = ":zigopt",
 )
 
 bool_flag(
     name = "incremental",
+    build_setting_default = False,
+    visibility = ["//visibility:public"],
+)
+
+bool_flag(
+    name = "use_zig_new_linker",
+    build_setting_default = False,
+    visibility = ["//visibility:public"],
+)
+
+bool_flag(
+    name = "host_use_zig_new_linker",
     build_setting_default = False,
     visibility = ["//visibility:public"],
 )
