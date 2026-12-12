@@ -846,10 +846,14 @@ _zig_versions_test = unittest.make(
     _zig_versions_test_impl,
 )
 
-def _sdk_patches_tag(*, zig_version, patches):
+def _sdk_patches_tag(*, zig_version, patches = [], patch_tool = "", patch_args = [], patch_cmds = [], patch_cmds_win = []):
     return struct(
         zig_version = zig_version,
         patches = patches,
+        patch_tool = patch_tool,
+        patch_args = patch_args,
+        patch_cmds = patch_cmds,
+        patch_cmds_win = patch_cmds_win,
     )
 
 def _sdk_patches_module(*sdk_patches, is_root = True):
@@ -868,18 +872,42 @@ def _sdk_patches_test_impl(ctx):
     asserts.equals(
         env,
         (None, {
-            "0.2.0": ["//:first.patch", "//:second.patch"],
-            "0.1.0": ["//:old.patch"],
+            "0.2.0": {
+                "patches": ["//:first.patch", "//:second.patch"],
+                "patch_tool": "",
+                "patch_args": ["-p1"],
+                "patch_cmds": [],
+                "patch_cmds_win": [],
+            },
+            "0.1.0": {
+                "patches": [],
+                "patch_tool": "gpatch",
+                "patch_args": [],
+                "patch_cmds": ["touch patched"],
+                "patch_cmds_win": ["New-Item patched"],
+            },
         }),
         handle_sdk_patches_tags([
             _sdk_patches_module(
-                _sdk_patches_tag(zig_version = "0.2.0", patches = ["//:first.patch"]),
-                _sdk_patches_tag(zig_version = "0.1.0", patches = ["//:old.patch"]),
-                _sdk_patches_tag(zig_version = "0.2.0", patches = ["//:second.patch"]),
+                _sdk_patches_tag(zig_version = "0.2.0", patches = ["//:first.patch", "//:second.patch"], patch_args = ["-p1"]),
+                _sdk_patches_tag(zig_version = "0.1.0", patch_tool = "gpatch", patch_cmds = ["touch patched"], patch_cmds_win = ["New-Item patched"]),
             ),
             _sdk_patches_module(is_root = False),
         ], versions = ["0.2.0", "0.1.0"]),
-        "patches collect per version in tag order",
+        "patch attributes pass through per version",
+    )
+
+    duplicate_tag = _sdk_patches_tag(zig_version = "0.2.0", patches = ["//:second.patch"])
+    asserts.equals(
+        env,
+        (["Zig SDK patches name version 0.2.0 more than once.", duplicate_tag], None),
+        handle_sdk_patches_tags([
+            _sdk_patches_module(
+                _sdk_patches_tag(zig_version = "0.2.0", patches = ["//:first.patch"]),
+                duplicate_tag,
+            ),
+        ], versions = ["0.2.0"]),
+        "a version may have only one sdk_patches tag",
     )
 
     dep_tag = _sdk_patches_tag(zig_version = "0.2.0", patches = ["//:dep.patch"])
