@@ -2,6 +2,7 @@
 
 load("@bazel_skylib//lib:partial.bzl", "partial")
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts", "unittest")
+load("//zig/private/providers:zig_settings_info.bzl", "ZigSettingsInfo")
 load(":util.bzl", "assert_find_action", "canonical_label")
 
 _INCREMENTAL = canonical_label("@//zig/settings:incremental")
@@ -239,6 +240,19 @@ _conflicting_linkers_test = analysistest.make(
     expect_failure = True,
 )
 
+def _host_new_linker_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    asserts.true(env, analysistest.target_under_test(env)[ZigSettingsInfo].use_zig_new_linker)
+    return analysistest.end(env)
+
+_host_new_linker_test = analysistest.make(
+    _host_new_linker_test_impl,
+    config_settings = {
+        _USE_ZIG_NEW_LINKER: False,
+        canonical_label("@//zig/settings:host_use_zig_new_linker"): True,
+    },
+)
+
 def _auxiliary_outputs_test_impl(ctx):
     env = analysistest.begin(ctx)
     target = analysistest.target_under_test(env)
@@ -380,4 +394,5 @@ def incremental_test_suite(name):
         partial.make(_unsupported_c_sources_test, target_under_test = "//zig/tests/incremental:c_sources", size = "small"),
         partial.make(_cc_test_without_runtime_test, target_under_test = "//zig/tests/incremental:test_without_compiler_runtime", size = "small"),
         partial.make(_conflicting_linkers_test, target_under_test = "//zig/tests/incremental:shared_library", size = "small"),
+        partial.make(_host_new_linker_test, target_under_test = "//zig/tests:exec_settings", size = "small"),
     )
