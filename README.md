@@ -194,6 +194,22 @@ feature supports Bazel 8 and does not require the private ThinLTO providers.
 This setting avoids libLLVM in the selected Zig code-generation actions. It
 does not change SDK construction or C translation, or imply an LLVM-free SDK.
 
+#### LLVM profile-guided optimization
+
+Use Bazel 9 or newer and a Clang toolchain supporting LLVM IR profiling.
+Enable `--@rules_zig//zig/settings:use_cc_toolchain_codegen` or distributed
+ThinLTO for both builds. Build with `-c opt --fdo_instrument=.` and run with
+`LLVM_PROFILE_FILE` set to a writable path such as `/tmp/app-%m.profraw`.
+Let the program exit normally so the profiling runtime flushes its counters.
+Merge the raw profiles with the matching `llvm-profdata merge`, expose the
+resulting `.profdata` through a `fdo_profile` target, and rebuild with
+`-c opt --fdo_profile=//path:profile` in place of `--fdo_instrument`.
+
+Clang applies the profile when compiling Zig IR, including at prelink with
+distributed ThinLTO. Execution tools and the separate Zig compiler runtime
+stay outside application profiling. This support covers ordinary IR profiles
+and does not extend to Zig's internal LLVM code generator.
+
 #### Cross-language ThinLTO
 
 `--features=thin_lto` enables ThinLTO for Zig targets when the resolved C/C++

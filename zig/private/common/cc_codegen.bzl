@@ -54,7 +54,7 @@ def zig_llvm_machine_flags(arch):
         return ["-mllvm", "-enable-machine-outliner=never"]
     return []
 
-def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mode, arch, user_compile_flags = []):
+def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mode, arch, compiler_runtime = False):
     """Register a Clang compilation in the C/C++ compile execution group.
 
     Compiler/IR compatibility and target alignment belong to the caller.
@@ -77,7 +77,7 @@ def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mod
         feature_configuration: Compilation features, with distributed ThinLTO disabled.
         mode: Zig optimization mode.
         arch: Zig target architecture.
-        user_compile_flags: Additional caller flags, after the C/C++ configuration flags.
+        compiler_runtime: Compile the standalone Zig compiler runtime outside application LTO and FDO.
 
     Returns:
         CcCompilationOutputs containing the native or bitcode object.
@@ -101,6 +101,12 @@ def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mod
         flags.append("-fdebug-info-for-profiling")
 
     flags.extend(zig_llvm_machine_flags(arch))
+    if compiler_runtime:
+        # Zig puts standalone compiler-rt functions and data in separate sections
+        # in every optimization mode so the linker can discard unused helpers.
+        # https://codeberg.org/ziglang/zig/src/tag/0.17.1/src/Compilation.zig#L7446-L7447
+        flags.extend(["-fno-lto", "-ffunction-sections", "-fdata-sections"])
+
     return cc_common_ext.llvm_ir_compile(
         actions = ctx.actions,
         feature_configuration = feature_configuration,
@@ -110,7 +116,8 @@ def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mod
         use_pic = True,
         exec_group = "cpp_compile",
         output = output,
-        user_compile_flags = ctx.fragments.cpp.copts + ctx.fragments.cpp.conlyopts + flags + user_compile_flags,
+        use_fdo = not compiler_runtime,
+        user_compile_flags = ctx.fragments.cpp.copts + ctx.fragments.cpp.conlyopts + flags,
         execution_requirements = {tag: "" for tag in ctx.attr.tags},
         mnemonic = "ZigClangCompile",
         progress_message = "Compiling Zig LLVM IR %{output}",

@@ -915,10 +915,7 @@ def zig_build_impl(ctx, *, kind):
                     feature_configuration = codegen_features,
                     mode = "release_small" if runtime_release_small else "release_fast",
                     arch = zigtargetinfo.triple.arch,
-                    # Zig puts standalone compiler-rt functions and data in separate sections
-                    # in every optimization mode so the linker can discard unused helpers.
-                    # https://codeberg.org/ziglang/zig/src/tag/0.17.1/src/Compilation.zig#L7446-L7447
-                    user_compile_flags = ["-fno-lto", "-ffunction-sections", "-fdata-sections"],
+                    compiler_runtime = True,
                 )
             else:
                 runtime_objects = depset([compiler_rt])
