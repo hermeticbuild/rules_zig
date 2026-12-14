@@ -1,4 +1,4 @@
-"""Run codegen fixtures in execution or LTO configurations."""
+"""Run codegen fixtures in execution, FDO or LTO configurations."""
 
 def _exec_test_impl(ctx):
     target = ctx.attr.actual[0] if type(ctx.attr.actual) == "list" else ctx.attr.actual
@@ -14,6 +14,28 @@ exec_test = rule(
     implementation = _exec_test_impl,
     test = True,
     attrs = {"actual": attr.label(mandatory = True, executable = True, cfg = "exec")},
+)
+
+def _instrument_impl(_settings, _attr):
+    return {
+        "//command_line_option:compilation_mode": "opt",
+        "//command_line_option:fdo_instrument": ".",
+        "//command_line_option:fdo_profile": None,
+    }
+
+_instrument = transition(
+    implementation = _instrument_impl,
+    inputs = [],
+    outputs = ["//command_line_option:compilation_mode", "//command_line_option:fdo_instrument", "//command_line_option:fdo_profile"],
+)
+
+instrumented_binary = rule(
+    implementation = _exec_test_impl,
+    executable = True,
+    attrs = {
+        "actual": attr.label(mandatory = True, executable = True, cfg = _instrument),
+        "_allowlist_function_transition": attr.label(default = "@bazel_tools//tools/allowlists/function_transition_allowlist"),
+    },
 )
 
 def _lto_transition_impl(settings, attr):
