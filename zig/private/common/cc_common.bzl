@@ -1,14 +1,14 @@
 """Private extensions to cc_common for compiling LLVM IR."""
 
+load("@build_bazel_rules_android//:fdo.bzl", "get_fdo_variables_and_inputs")
 load("@rules_cc//cc:action_names.bzl", "ACTION_NAMES")
 load("@rules_cc//cc:find_cc_toolchain.bzl", "CC_TOOLCHAIN_TYPE")
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
-load("@zig_cc_compat//:fdo.bzl", "get_fdo_variables_and_inputs")
 
-def _fdo_variables_and_inputs(cc_toolchain, feature_configuration, use_fdo):
+def _fdo_variables_and_inputs(cc_toolchain, feature_configuration):
     # create_compile_variables omits FDO. Use rules_cc's resolved profile so
     # the flag and action input refer to the same (possibly indexed) file.
-    if not use_fdo or not any([
+    if not any([
         cc_common.is_enabled(feature_configuration = feature_configuration, feature_name = feature)
         for feature in ("fdo_instrument", "fdo_optimize")
     ]):

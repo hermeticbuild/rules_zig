@@ -40,10 +40,6 @@ zig_host_toolchain = use_repo_rule("//zig/private/repo:zig_host_toolchain.bzl", 
 
 zig_host_toolchain(name = "zig_host_toolchain")
 
-zig_cc_compat = use_repo_rule("//zig/private/repo:zig_cc_compat.bzl", "zig_cc_compat")
-
-zig_cc_compat(name = "zig_cc_compat")
-
 zls = use_extension("//zig/zls:extensions.bzl", "zls")
 zls.index(file = "//zig/zls/private:versions.json")
 use_repo(zls, "zls_toolchains")

@@ -26,6 +26,7 @@ bzl_library(
     name = "cc_common_link",
     srcs = ["cc_common_link.bzl"],
     visibility = ["//zig:__subpackages__"],
+    deps = ["@bazel_features//:features"],
 )
 
 # Execute `bazel run //util:update_filegroups` to update this target.
