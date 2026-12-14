@@ -907,15 +907,25 @@ def zig_build_impl(ctx, *, kind):
                 **zig_build_kwargs
             )
             if cc_codegen:
+                # Keep the standalone compiler runtime outside application LTO and FDO.
+                runtime_toolchain, runtime_features = find_cc_toolchain(
+                    ctx,
+                    mandatory = True,
+                    exec_group = "cpp_compile",
+                    disabled_features = ["thin_lto", "fdo_instrument", "fdo_optimize"],
+                )
                 runtime_outputs = zig_cc_codegen(
                     ctx,
                     raw = runtime_output,
                     output = compiler_rt,
-                    cc_toolchain = codegen_toolchain,
-                    feature_configuration = codegen_features,
+                    cc_toolchain = runtime_toolchain,
+                    feature_configuration = runtime_features,
                     mode = "release_small" if runtime_release_small else "release_fast",
                     arch = zigtargetinfo.triple.arch,
-                    compiler_runtime = True,
+                    # Zig puts standalone compiler-rt functions and data in separate sections
+                    # in every optimization mode so the linker can discard unused helpers.
+                    # https://codeberg.org/ziglang/zig/src/tag/0.17.1/src/Compilation.zig#L7446-L7447
+                    user_compile_flags = ["-fno-lto", "-ffunction-sections", "-fdata-sections"],
                 )
             else:
                 runtime_objects = depset([compiler_rt])

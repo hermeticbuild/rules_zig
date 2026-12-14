@@ -33,7 +33,6 @@ def _llvm_ir_compile(
         name,
         use_pic,
         exec_group,
-        use_fdo = True,
         output = None,
         user_compile_flags = [],
         execution_requirements = {},
@@ -56,7 +55,6 @@ def _llvm_ir_compile(
         name: Output basename, without the object extension.
         use_pic: Whether to compile position-independent code.
         exec_group: Execution group containing the C/C++ toolchain.
-        use_fdo: Whether this compilation participates in application profiling.
         output: Declared object output, or None to declare name + ".o".
         user_compile_flags: Compilation flags also passed to ThinLTO backends.
         execution_requirements: Requirements added to those from the toolchain.
@@ -78,7 +76,7 @@ def _llvm_ir_compile(
     )
     minimized = actions.declare_file(name + ".indexing.o") if use_minimized_bitcode else None
 
-    extensions, fdo_inputs = _fdo_variables_and_inputs(cc_toolchain, feature_configuration, use_fdo)
+    extensions, fdo_inputs = _fdo_variables_and_inputs(cc_toolchain, feature_configuration)
     if minimized:
         extensions["lto_indexing_bitcode_file"] = minimized.path
     variables = cc_common.create_compile_variables(
