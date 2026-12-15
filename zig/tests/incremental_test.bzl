@@ -3,7 +3,7 @@
 load("@bazel_skylib//lib:partial.bzl", "partial")
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts", "unittest")
 load("//zig/private/providers:zig_settings_info.bzl", "ZigSettingsInfo")
-load(":util.bzl", "assert_find_action", "canonical_label")
+load(":util.bzl", "assert_find_action", "assert_find_unique_option", "assert_flag_set", "assert_flag_unset", "canonical_label")
 
 _INCREMENTAL = canonical_label("@//zig/settings:incremental")
 _USE_ZIG_NEW_LINKER = canonical_label("@//zig/settings:use_zig_new_linker")
@@ -43,6 +43,31 @@ _disabled_test = analysistest.make(
     _disabled_test_impl,
     config_settings = _SETTINGS | {_INCREMENTAL: False},
 )
+
+_NEW_LINKER_SETTINGS = _SETTINGS | {_INCREMENTAL: False, _USE_ZIG_NEW_LINKER: True}
+
+def _release_binary_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    compile = assert_find_action(env, "ZigBuildExe")
+    asserts.equals(env, "ReleaseFast", assert_find_unique_option(env, "-O", compile.argv))
+    assert_flag_set(env, "-fnew-linker", compile.argv)
+    assert_flag_unset(env, "-fno-llvm", compile.argv)
+    assert_flag_unset(env, "-fno-lld", compile.argv)
+    return analysistest.end(env)
+
+_release_binary_test = analysistest.make(
+    _release_binary_test_impl,
+    config_settings = _NEW_LINKER_SETTINGS | {canonical_label("@//zig/settings:mode"): "release_fast"},
+)
+
+def _ordinary_shared_library_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    compile = assert_find_action(env, "ZigBuildSharedLib")
+    for flag in ["-fnew-linker", "-fllvm", "-flld"]:
+        assert_flag_unset(env, flag, compile.argv)
+    return analysistest.end(env)
+
+_ordinary_shared_library_test = analysistest.make(_ordinary_shared_library_test_impl, config_settings = _NEW_LINKER_SETTINGS)
 
 def _worker_test_impl(ctx):
     env = analysistest.begin(ctx)
@@ -396,4 +421,6 @@ def incremental_test_suite(name):
         partial.make(_cc_test_without_runtime_test, target_under_test = "//zig/tests/incremental:test_without_compiler_runtime", size = "small"),
         partial.make(_conflicting_linkers_test, target_under_test = "//zig/tests/incremental:shared_library", size = "small"),
         partial.make(_host_new_linker_test, target_under_test = "//zig/tests:exec_settings", size = "small"),
+        partial.make(_release_binary_test, target_under_test = "//zig/tests/incremental:binary", size = "small"),
+        partial.make(_ordinary_shared_library_test, target_under_test = "//zig/tests/incremental:shared_library", size = "small"),
     )
