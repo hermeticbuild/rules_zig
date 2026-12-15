@@ -388,6 +388,9 @@ def zig_build_impl(ctx, *, kind):
 
     if settings.incremental and thin_lto:
         fail("ThinLTO is incompatible with incremental Zig compilation.")
+    if settings.use_zig_new_linker and thin_lto:
+        fail("ThinLTO is incompatible with Zig's new linker.")
+
     worker = None
     if settings.incremental or settings.use_worker:
         mode = "Incremental compilation" if settings.incremental else "Zig worker compilation"

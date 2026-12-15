@@ -100,6 +100,17 @@ _incremental_test = analysistest.make(
     config_settings = _SETTINGS | {canonical_label("@//zig/settings:incremental"): True},
 )
 
+def _new_linker_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    asserts.expect_failure(env, "ThinLTO is incompatible with Zig's new linker.")
+    return analysistest.end(env)
+
+_new_linker_test = analysistest.make(
+    _new_linker_test_impl,
+    expect_failure = True,
+    config_settings = _SETTINGS | {canonical_label("@//zig/settings:use_zig_new_linker"): True},
+)
+
 def thin_lto_test_suite(name):
     """Declare checks for a configuration with a ThinLTO-capable C++ toolchain.
 
@@ -115,6 +126,7 @@ def thin_lto_test_suite(name):
         ("archive_consumer", _archive_consumer_test, "simple-library:consumer"),
         ("disabled", _disabled_test, "simple-binary:binary"),
         ("incremental", _incremental_test, "simple-binary:binary"),
+        ("new_linker", _new_linker_test, "simple-binary:binary"),
     ]:
         test_name = name + "_" + suffix
         test_rule(
