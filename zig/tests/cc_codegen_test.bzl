@@ -148,11 +148,20 @@ _auxiliary_test = analysistest.make(_auxiliary_test_impl, config_settings = _SET
 
 def _disabled_test_impl(ctx):
     env = analysistest.begin(ctx)
-    assert_find_action(env, "ZigBuildExe")
+    compile = assert_find_action(env, "ZigBuildExe")
+    if compile:
+        asserts.true(env, "_aarch64-linux/zig" in compile.argv[0], compile.argv[0])
     asserts.false(env, any([action.mnemonic == "ZigClangCompile" for action in analysistest.target_actions(env)]))
     return analysistest.end(env)
 
-_disabled_test = analysistest.make(_disabled_test_impl, config_settings = _SETTINGS | {_SETTING: False})
+_disabled_test = analysistest.make(_disabled_test_impl, config_settings = _SETTINGS | {
+    _SETTING: False,
+    # Both platforms have Zig. Only the second has Clang for the x86-64 target.
+    "//command_line_option:extra_execution_platforms": [
+        canonical_label("@//zig/tests/platforms:aarch64-linux"),
+        canonical_label("@//zig/tests/platforms:x86_64-linux"),
+    ],
+})
 
 def _host_test_impl(ctx):
     env = analysistest.begin(ctx)
@@ -202,14 +211,16 @@ def cc_codegen_test_suite(name):
     ] if bazel_features.cc.cc_common_is_in_rules_cc else []):
         test_name = name + "_" + suffix
         test_rule(name = test_name + "_actual", size = "small", target_under_test = target, tags = ["manual"], **attrs)
+        toolchains = ["@llvm//toolchain:linux_x86_64_to_linux_x86_64"]
+        if suffix in ("split_exec", "disabled"):
+            toolchains.append("@llvm//toolchain:linux_aarch64_to_linux_aarch64")
+        if suffix == "split_exec":
+            toolchains.append("@llvm//toolchain:linux_aarch64_to_linux_x86_64")
         zig_configure_test(
             name = test_name,
             size = "small",
             actual = test_name + "_actual",
-            extra_toolchains = ["@llvm//toolchain:linux_x86_64_to_linux_x86_64"] + ([
-                "@llvm//toolchain:linux_aarch64_to_linux_x86_64",
-                "@llvm//toolchain:linux_aarch64_to_linux_aarch64",
-            ] if suffix == "split_exec" else []),
+            extra_toolchains = toolchains,
             target_compatible_with = [
                 "@platforms//os:linux",
                 "@platforms//cpu:x86_64",

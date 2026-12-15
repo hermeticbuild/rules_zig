@@ -48,7 +48,7 @@ zig_binary(
         name = "binary_split_exec",
         exec_group_compatible_with = {
             "zig": ["@platforms//cpu:x86_64"],
-            "cpp_compile": ["@platforms//cpu:aarch64"],
+            "zig_cpp_compile": ["@platforms//cpu:aarch64"],
             "cpp_link": ["@platforms//cpu:x86_64"],
         },
         main = "main.zig",

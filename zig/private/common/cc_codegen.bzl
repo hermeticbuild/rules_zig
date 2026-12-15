@@ -73,7 +73,7 @@ def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mod
         ctx: Zig rule context.
         raw: Raw bitcode input.
         output: Declared object output, native or bitcode according to the C/C++ flags.
-        cc_toolchain: C/C++ toolchain from the cpp_compile execution group.
+        cc_toolchain: C/C++ toolchain from the zig_cpp_compile execution group.
         feature_configuration: Compilation features, with distributed ThinLTO disabled.
         mode: Zig optimization mode.
         arch: Zig target architecture.
@@ -108,7 +108,7 @@ def zig_cc_codegen(ctx, *, raw, output, cc_toolchain, feature_configuration, mod
         src = raw,
         name = ctx.label.name,
         use_pic = True,
-        exec_group = "cpp_compile",
+        exec_group = "zig_cpp_compile",
         output = output,
         user_compile_flags = ctx.fragments.cpp.copts + ctx.fragments.cpp.conlyopts + flags + user_compile_flags,
         execution_requirements = {tag: "" for tag in ctx.attr.tags},
