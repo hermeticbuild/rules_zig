@@ -83,8 +83,9 @@ def _binary_test_impl(ctx):
     asserts.equals(env, "--incremental", compile.argv[6])
     asserts.equals(env, ["--zig-lib-dir", "--cache-dir", "--global-cache-dir"], compile.argv[7:13:2])
     asserts.true(env, "-target" in compile.argv[13:boundary])
-    for flag in ["-fno-llvm", "-fno-lld", "-fnew-linker"]:
-        asserts.true(env, flag in compile.argv[:boundary])
+    asserts.true(env, "-fnew-linker" in compile.argv[:boundary])
+    asserts.false(env, "-fno-llvm" in compile.argv[:boundary])
+    asserts.false(env, "-fno-lld" in compile.argv[:boundary])
     asserts.equals(env, "-femit-bin=" + executable.path, compile.argv[boundary - 1])
     asserts.equals(env, "name=" + root_module_name, compile.argv[boundary + 1])
     asserts.true(env, compile.argv[boundary + 2].startswith("input="))

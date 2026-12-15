@@ -406,6 +406,13 @@ def zig_build_impl(ctx, *, kind):
         if ctx.attr.csrcs or ctx.attr.copts or ctx.file.linker_script:
             fail("Incremental compilation requires no C sources/compiler options or linker scripts.")
 
+    if settings.use_zig_new_linker:
+        version = zigtoolchaininfo.zig_version
+        if not version.startswith("0.17.") or not semver.gte(version, "0.17.0"):
+            fail("Zig's new linker requires Zig 0.17.x (at least 0.17.0).")
+        if zigtargetinfo.triple.arch != "x86_64" or zigtargetinfo.triple.os != "linux":
+            fail("Zig's new linker currently supports x86_64-linux targets only.")
+
     generate_dsym_file = False
     if use_cc_common_link:
         generate_dsym_file = cc_common.is_enabled(
@@ -613,13 +620,12 @@ def zig_build_impl(ctx, *, kind):
         args = args,
     )
 
-    if (settings.use_zig_new_linker and
-        zigtoolchaininfo.zig_version.startswith("0.17.") and
-        (zigtargetinfo.triple.arch, zigtargetinfo.triple.os) == ("x86_64", "linux")):
+    if settings.use_zig_new_linker:
         if output_kind == "executable":
-            args.add_all(["-fno-llvm", "-fno-lld", "-fnew-linker"])
-        elif output_kind == "shared_library":
-            # Zig 0.17's self-hosted ELF linker can produce shared libraries that crash on load.
+            args.add("-fnew-linker")
+        elif output_kind == "shared_library" and settings.incremental:
+            # Zig 0.17 defaults to the new ELF linker in incremental Debug builds.
+            # Shared libraries linked with it can crash on load.
             args.add_all(["-fllvm", "-flld"])
 
     if emit_raw_ir:
