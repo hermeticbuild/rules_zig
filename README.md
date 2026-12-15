@@ -133,6 +133,24 @@ reuse those caches without a shared cache mount. Direct actions, including
 the worker's own build, use the cache configuration above. If you also
 enable `incremental`, it takes precedence for target compilations.
 
+#### Zig's new ELF linker
+
+With Zig 0.17.x on x86-64 Linux, `--@rules_zig//zig/settings:use_zig_new_linker`
+selects Zig's new ELF linker for binaries and tests. Zig still chooses the code
+generator based on the build mode, normally its native backend in Debug and
+LLVM in release modes.
+
+Shared libraries built with the new ELF linker can crash when loaded.
+With this setting enabled, ordinary shared-library builds use Zig's defaults.
+Incremental builds use LLVM and LLD for shared libraries because Zig would
+otherwise select the new ELF linker in Debug.
+The linker flags follow workspace `zigopt` and precede target `zigopts`.
+
+Use `host_use_zig_new_linker` for build tools. The `zig_configure*` rules accept
+both settings. Enabling the new linker with `use_cc_common_link`,
+`use_cc_toolchain_codegen`, or ThinLTO in the same configuration fails during
+analysis.
+
 #### Execution Groups
 
 Zig compiler actions use the `zig` execution group. When `use_cc_common_link`

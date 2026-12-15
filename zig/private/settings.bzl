@@ -71,6 +71,14 @@ ATTRS = {
         doc = "Whether to use the C/C++ toolchain for Zig machine-code generation in the host configuration.",
         mandatory = True,
     ),
+    "use_zig_new_linker": attr.label(
+        doc = "Whether to use Zig's new linker for executables.",
+        mandatory = True,
+    ),
+    "host_use_zig_new_linker": attr.label(
+        doc = "Whether to use Zig's new linker for executables in the host configuration.",
+        mandatory = True,
+    ),
     "threaded": attr.label(
         doc = "The Zig multi- or single-threaded setting.",
         mandatory = True,
@@ -152,6 +160,11 @@ def _settings_impl(ctx):
 
     use_cc_common_link = ctx.attr.host_use_cc_common_link[BuildSettingInfo].value if is_exec_configuration else ctx.attr.use_cc_common_link[BuildSettingInfo].value
     use_cc_toolchain_codegen = ctx.attr.host_use_cc_toolchain_codegen[BuildSettingInfo].value if is_exec_configuration else ctx.attr.use_cc_toolchain_codegen[BuildSettingInfo].value
+    use_zig_new_linker = ctx.attr.host_use_zig_new_linker[BuildSettingInfo].value if is_exec_configuration else ctx.attr.use_zig_new_linker[BuildSettingInfo].value
+    if use_zig_new_linker and use_cc_common_link:
+        fail("use_zig_new_linker and use_cc_common_link are mutually exclusive")
+    if use_zig_new_linker and use_cc_toolchain_codegen:
+        fail("use_zig_new_linker and use_cc_toolchain_codegen are mutually exclusive")
 
     strip = _resolve_strip(ctx, ctx.attr._bazel_strip[BazelStripInfo].strip)
     if strip:
@@ -166,6 +179,7 @@ def _settings_impl(ctx):
         threaded = threaded,
         use_cc_common_link = use_cc_common_link,
         use_cc_toolchain_codegen = use_cc_toolchain_codegen,
+        use_zig_new_linker = use_zig_new_linker,
         strip = strip,
         args = args,
     )

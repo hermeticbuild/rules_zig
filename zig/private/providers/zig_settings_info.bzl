@@ -10,6 +10,7 @@ FIELDS = {
     "mode": "The Zig build mode.",
     "use_cc_common_link": "Whether to use cc_common.link to link zig binaries, tests and shared libraries.",
     "use_cc_toolchain_codegen": "Whether to use the C/C++ toolchain for Zig machine-code generation.",
+    "use_zig_new_linker": "Whether to use Zig's new linker for executables.",
     "threaded": "The Zig multi- or single-threaded setting.",
     "strip": "Whether Zig compile actions should remove debug symbols.",
     "args": "The collected compiler arguments for all active settings.",

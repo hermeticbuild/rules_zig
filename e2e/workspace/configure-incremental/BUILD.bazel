@@ -1,7 +1,7 @@
 load("@bazel_skylib//rules:build_test.bzl", "build_test")
 load("@bazel_skylib//rules:diff_test.bzl", "diff_test")
 load("@bazel_skylib//rules:write_file.bzl", "write_file")
-load("@rules_zig//zig:defs.bzl", "zig_binary", "zig_library", "zig_shared_library", "zig_static_library", "zig_test")
+load("@rules_zig//zig:defs.bzl", "zig_binary", "zig_configure_test", "zig_library", "zig_shared_library", "zig_static_library", "zig_test")
 
 # Run explicitly with --@rules_zig//zig/settings:incremental on x86_64 Linux.
 # The ordinary SDK matrix must not build these fixtures with Zig 0.16.
@@ -105,6 +105,35 @@ genrule(
 build_test(
     name = "incremental_shared_library_test",
     targets = [":shared_symbol"],
+)
+
+# Run in both the ordinary and incremental Linux test jobs. The library
+# inherits the executable's linker setting without any explicit zigopts.
+zig_shared_library(
+    name = "plugin",
+    main = "library.zig",
+    tags = ["manual"],
+)
+
+zig_test(
+    name = "load_plugin",
+    data = ["plugin"],
+    main = "load_plugin.zig",
+    tags = ["manual"],
+    deps = ["@rules_zig//zig/lib:libc"],
+)
+
+zig_configure_test(
+    name = "new_linker_test",
+    size = "small",
+    actual = "load_plugin",
+    mode = "debug",
+    target_compatible_with = [
+        "@platforms//os:linux",
+        "@platforms//cpu:x86_64",
+    ],
+    use_zig_new_linker = 1,
+    zig_version = "0.17.1",
 )
 
 zig_static_library(
