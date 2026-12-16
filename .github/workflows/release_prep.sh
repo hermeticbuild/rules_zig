@@ -12,7 +12,16 @@ ARCHIVE="$PREFIX.tar.gz"
 git archive --format=tar --prefix=${PREFIX}/ ${TAG} | gzip > $ARCHIVE
 
 ZIG_VERSION="$(jq -r 'keys_unsorted[0]' zig/private/versions.json)"
-ZLS_VERSION="$(jq -r 'keys_unsorted[0]' zig/zls/private/versions.json)"
+# ZLS releases target a Zig major.minor; pick the newest Zig version that has one.
+read -r ZLS_ZIG_VERSION ZLS_VERSION < <(jq -rn \
+  --slurpfile zig zig/private/versions.json \
+  --slurpfile zls zig/zls/private/versions.json '
+  def minor: split("+")[0] | split(".")[:2];
+  first(
+    $zig[0] | keys_unsorted[] as $z
+    | $zls[0] | keys_unsorted[] | select(minor == ($z | minor))
+    | "\($z) \(.)"
+  )')
 
 cat << EOF
 ## Setup Instructions
@@ -36,7 +45,7 @@ Optionally add the following to your \`MODULE.bazel\` file to install a specific
 
 \`\`\`starlark
 zls = use_extension("@rules_zig//zig/zls:extensions.bzl", "zls")
-zls.toolchain(zig_version = "$ZLS_VERSION", zls_version = "$ZLS_VERSION")
+zls.toolchain(zig_version = "$ZLS_ZIG_VERSION", zls_version = "$ZLS_VERSION")
 \`\`\`
 
 You can call \`zls.toolchain\` multiple times to install multiple ZLS versions.
