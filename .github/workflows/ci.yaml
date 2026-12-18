@@ -75,7 +75,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
         bazelVersion: ${{ fromJSON(needs.matrix-prep-bazelversion.outputs.bazelversions) }}
         zigVersion:
           - ${{ fromJSON(needs.matrix-prep-zigversion.outputs.zigversions)[0] }}
@@ -84,6 +84,21 @@ jobs:
           - "e2e/workspace"
         targetPattern: ["//..."]
         tagFilters: ["-zig-docs"]
+        # GitHub-hosted macOS runners are scarce, so macOS tests only the
+        # latest Bazel and Zig versions.
+        include:
+          - os: macos-latest
+            bazelVersion: ${{ fromJSON(needs.matrix-prep-bazelversion.outputs.bazelversions)[0] }}
+            zigVersion: ${{ fromJSON(needs.matrix-prep-zigversion.outputs.zigversions)[0] }}
+            folder: "."
+            targetPattern: "//..."
+            tagFilters: "-zig-docs"
+          - os: macos-latest
+            bazelVersion: ${{ fromJSON(needs.matrix-prep-bazelversion.outputs.bazelversions)[0] }}
+            zigVersion: ${{ fromJSON(needs.matrix-prep-zigversion.outputs.zigversions)[0] }}
+            folder: "e2e/workspace"
+            targetPattern: "//..."
+            tagFilters: "-zig-docs"
 
     # Configure a human readable name for each job
     name: Test ${{ matrix.targetPattern }} ${{ matrix.tagFilters }} in ${{ matrix.folder }} with Zig ${{ matrix.zigVersion }}, and Bazel ${{ matrix.bazelVersion }} on ${{ matrix.os }}
@@ -138,7 +153,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
         bazelVersion:
           - ${{ fromJSON(needs.matrix-prep-bazelversion.outputs.bazelversions)[0] }}
         zigVersion: ${{ fromJSON(needs.matrix-prep-zigversion.outputs.zigversions) }}
