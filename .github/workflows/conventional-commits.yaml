@@ -23,3 +23,22 @@ jobs:
       - uses: amannn/action-semantic-pull-request@v6
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  label-breaking:
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          # Passed through env so a crafted title can't inject shell code.
+          TITLE: ${{ github.event.pull_request.title }}
+          HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'breaking-change') }}
+        run: |
+          breaking='^[a-z]+(\([^)]*\))?!:'
+          if [[ $TITLE =~ $breaking ]]; then
+            [[ $HAS_LABEL == true ]] || gh api "repos/$REPO/issues/$PR/labels" -f 'labels[]=breaking-change'
+          else
+            [[ $HAS_LABEL != true ]] || gh api -X DELETE "repos/$REPO/issues/$PR/labels/breaking-change"
+          fi
