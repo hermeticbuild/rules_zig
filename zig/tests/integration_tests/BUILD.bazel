@@ -201,6 +201,24 @@ bazel_integration_test(
     workspace_path = "packages",
 )
 
+zig_test(
+    name = "contents_cache_tests_runner",
+    main = "contents_cache_tests_runner.zig",
+    tags = ["manual"],
+    deps = [":integration_testing"],
+)
+
+bazel_integration_test(
+    name = "contents_cache_test",
+    size = "medium",
+    timeout = "moderate",
+    bazel_version = bazel_binaries.versions.current,
+    tags = ["requires-network"] + integration_test_utils.DEFAULT_INTEGRATION_TEST_TAGS,
+    test_runner = ":contents_cache_tests_runner",
+    workspace_files = minimal_files,
+    workspace_path = "minimal",
+)
+
 test_suite(
     name = "integration_tests",
     tags = integration_test_utils.DEFAULT_INTEGRATION_TEST_TAGS,
@@ -214,6 +232,7 @@ test_suite(
         "bzlmod_test",
         bazel_binaries.versions.all,
     ) + [
+        ":contents_cache_test",
         ":packages_test",
         ":zig_version_tests",
         ":zls_0_17_1_test",
