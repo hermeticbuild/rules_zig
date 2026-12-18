@@ -21,7 +21,7 @@ _string_value = rule(
 
 _COMPILATION_MODE = "//command_line_option:compilation_mode"
 
-def _define_config_settings_test(*, flag, value, expected_value = None, compilation_mode = None):
+def _define_config_settings_test(*, flag, value, expected_value = None, compilation_mode = None, auto_mode = None):
     def _test_impl(ctx):
         env = analysistest.begin(ctx)
 
@@ -33,6 +33,8 @@ def _define_config_settings_test(*, flag, value, expected_value = None, compilat
     config_settings = {flag: value}
     if compilation_mode:
         config_settings[_COMPILATION_MODE] = compilation_mode
+    if auto_mode:
+        config_settings[_SETTINGS_AUTO_MODE] = auto_mode
 
     return analysistest.make(
         _test_impl,
@@ -40,11 +42,17 @@ def _define_config_settings_test(*, flag, value, expected_value = None, compilat
     )
 
 _SETTINGS_MODE = canonical_label("@//zig/settings:mode")
+_SETTINGS_AUTO_MODE = canonical_label("@//zig/settings:auto_mode")
 _SETTINGS_THREADED = canonical_label("@//zig/settings:threaded")
 
 _mode_auto_dbg_test = _define_config_settings_test(flag = _SETTINGS_MODE, value = "auto", expected_value = "debug", compilation_mode = "dbg")
 _mode_auto_fastbuild_test = _define_config_settings_test(flag = _SETTINGS_MODE, value = "auto", expected_value = "debug", compilation_mode = "fastbuild")
 _mode_auto_opt_test = _define_config_settings_test(flag = _SETTINGS_MODE, value = "auto", expected_value = "release_fast", compilation_mode = "opt")
+_mode_auto_debug_opt_test = _define_config_settings_test(flag = _SETTINGS_MODE, value = "auto", expected_value = "debug", compilation_mode = "opt", auto_mode = "debug")
+_mode_auto_release_safe_fastbuild_test = _define_config_settings_test(flag = _SETTINGS_MODE, value = "auto", expected_value = "release_safe", compilation_mode = "fastbuild", auto_mode = "release_safe")
+_mode_auto_release_small_dbg_test = _define_config_settings_test(flag = _SETTINGS_MODE, value = "auto", expected_value = "release_small", compilation_mode = "dbg", auto_mode = "release_small")
+_mode_auto_release_fast_fastbuild_test = _define_config_settings_test(flag = _SETTINGS_MODE, value = "auto", expected_value = "release_fast", compilation_mode = "fastbuild", auto_mode = "release_fast")
+_mode_release_small_auto_mode_test = _define_config_settings_test(flag = _SETTINGS_MODE, value = "release_small", auto_mode = "release_safe")
 _mode_debug_test = _define_config_settings_test(flag = _SETTINGS_MODE, value = "debug")
 _mode_release_safe_test = _define_config_settings_test(flag = _SETTINGS_MODE, value = "release_safe")
 _mode_release_small_test = _define_config_settings_test(flag = _SETTINGS_MODE, value = "release_small")
@@ -83,6 +91,11 @@ def config_test_suite(name):
         partial.make(_mode_auto_dbg_test, target_under_test = mode_name, size = "small"),
         partial.make(_mode_auto_fastbuild_test, target_under_test = mode_name, size = "small"),
         partial.make(_mode_auto_opt_test, target_under_test = mode_name, size = "small"),
+        partial.make(_mode_auto_debug_opt_test, target_under_test = mode_name, size = "small"),
+        partial.make(_mode_auto_release_safe_fastbuild_test, target_under_test = mode_name, size = "small"),
+        partial.make(_mode_auto_release_small_dbg_test, target_under_test = mode_name, size = "small"),
+        partial.make(_mode_auto_release_fast_fastbuild_test, target_under_test = mode_name, size = "small"),
+        partial.make(_mode_release_small_auto_mode_test, target_under_test = mode_name, size = "small"),
         partial.make(_mode_debug_test, target_under_test = mode_name, size = "small"),
         partial.make(_mode_release_safe_test, target_under_test = mode_name, size = "small"),
         partial.make(_mode_release_small_test, target_under_test = mode_name, size = "small"),
