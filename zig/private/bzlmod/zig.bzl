@@ -4,7 +4,7 @@ load("@bazel_skylib//lib:sets.bzl", "sets")
 load("//zig/private:platforms.bzl", "PLATFORMS")
 load("//zig/private/common:semver.bzl", "semver")
 load("//zig/private/repo:toolchains_repo.bzl", "sanitize_version", "toolchains_repo")
-load("//zig/private/repo:zig_repository.bzl", "zig_repository")
+load("//zig/private/repo:zig_repository.bzl", "PATCH_ATTRS", "zig_repository")
 
 DOC = """\
 Installs a Zig toolchain.
@@ -113,6 +113,18 @@ zig_mirrors = tag_class(
     },
 )
 
+zig_sdk_patches = tag_class(
+    attrs = dict(
+        {"zig_version": attr.string(doc = "The Zig SDK version to patch.", mandatory = True)},
+        **PATCH_ATTRS
+    ),
+    doc = """\
+Patch the Zig SDK of the given version on every execution platform, like the patch attributes of `http_archive`.
+
+Only the root module may use this tag, at most once per version. The version must be one of the selected toolchain versions.
+""",
+)
+
 TAG_CLASSES = {
     "toolchain": zig_toolchain,
     "extra_exec_compatible_with": zig_extra_exec_compatible_with,
@@ -120,7 +132,33 @@ TAG_CLASSES = {
     "extra_target_settings": zig_extra_target_settings,
     "index": zig_index,
     "mirrors": zig_mirrors,
+    "sdk_patches": zig_sdk_patches,
 }
+
+def handle_sdk_patches_tags(modules, *, versions):
+    """Handle the zig module extension's sdk_patches tags.
+
+    Exposed as a standalone function for unit testing.
+
+    Args:
+      modules: sequence of module objects.
+      versions: sequence of string, the selected Zig versions.
+
+    Returns:
+      (err, patches), maybe an error, and a dict from Zig version to the
+        patch attributes of that SDK's repositories.
+    """
+    patches = {}
+    for mod in modules:
+        for tag in mod.tags.sdk_patches:
+            if not mod.is_root:
+                return (["Only the root module may patch the Zig SDK.", tag], None)
+            if tag.zig_version not in versions:
+                return (["Zig SDK patches name version {}, which no zig.toolchain tag selects.".format(tag.zig_version), tag], None)
+            if tag.zig_version in patches:
+                return (["Zig SDK patches name version {} more than once.".format(tag.zig_version), tag], None)
+            patches[tag.zig_version] = {attr: getattr(tag, attr) for attr in PATCH_ATTRS}
+    return (None, patches)
 
 def handle_toolchain_tags(modules, *, known_versions):
     """Handle the zig module extension's toolchain tags.
@@ -299,6 +337,10 @@ def _toolchain_extension(module_ctx):
     if err != None:
         fail(*err)
 
+    (err, sdk_patches) = handle_sdk_patches_tags(module_ctx.modules, versions = versions)
+    if err != None:
+        fail(*err)
+
     toolchain_names = []
     toolchain_labels = []
     toolchain_zig_versions = []
@@ -320,6 +362,7 @@ def _toolchain_extension(module_ctx):
                 sha256 = known_versions[zig_version][platform].sha256,
                 zig_version = zig_version,
                 platform = platform,
+                **sdk_patches.get(zig_version, {})
             )
             for variant in toolchain_variants:
                 if variant.zig_version != zig_version:

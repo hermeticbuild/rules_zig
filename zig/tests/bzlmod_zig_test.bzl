@@ -4,6 +4,7 @@ load("@bazel_skylib//lib:partial.bzl", "partial")
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
 load(
     "//zig/private/bzlmod:zig.bzl",
+    "handle_sdk_patches_tags",
     "handle_toolchain_tags",
     "merge_version_specs",
     "parse_zig_versions_json",
@@ -845,10 +846,100 @@ _zig_versions_test = unittest.make(
     _zig_versions_test_impl,
 )
 
+def _sdk_patches_tag(*, zig_version, patches = [], patch_tool = "", patch_args = [], patch_cmds = [], patch_cmds_win = []):
+    return struct(
+        zig_version = zig_version,
+        patches = patches,
+        patch_tool = patch_tool,
+        patch_args = patch_args,
+        patch_cmds = patch_cmds,
+        patch_cmds_win = patch_cmds_win,
+    )
+
+def _sdk_patches_module(*sdk_patches, is_root = True):
+    return struct(is_root = is_root, tags = struct(sdk_patches = list(sdk_patches)))
+
+def _sdk_patches_test_impl(ctx):
+    env = unittest.begin(ctx)
+
+    asserts.equals(
+        env,
+        (None, {}),
+        handle_sdk_patches_tags([_sdk_patches_module()], versions = ["0.2.0"]),
+        "no tags apply no patches",
+    )
+
+    asserts.equals(
+        env,
+        (None, {
+            "0.2.0": {
+                "patches": ["//:first.patch", "//:second.patch"],
+                "patch_tool": "",
+                "patch_args": ["-p1"],
+                "patch_cmds": [],
+                "patch_cmds_win": [],
+            },
+            "0.1.0": {
+                "patches": [],
+                "patch_tool": "gpatch",
+                "patch_args": [],
+                "patch_cmds": ["touch patched"],
+                "patch_cmds_win": ["New-Item patched"],
+            },
+        }),
+        handle_sdk_patches_tags([
+            _sdk_patches_module(
+                _sdk_patches_tag(zig_version = "0.2.0", patches = ["//:first.patch", "//:second.patch"], patch_args = ["-p1"]),
+                _sdk_patches_tag(zig_version = "0.1.0", patch_tool = "gpatch", patch_cmds = ["touch patched"], patch_cmds_win = ["New-Item patched"]),
+            ),
+            _sdk_patches_module(is_root = False),
+        ], versions = ["0.2.0", "0.1.0"]),
+        "patch attributes pass through per version",
+    )
+
+    duplicate_tag = _sdk_patches_tag(zig_version = "0.2.0", patches = ["//:second.patch"])
+    asserts.equals(
+        env,
+        (["Zig SDK patches name version 0.2.0 more than once.", duplicate_tag], None),
+        handle_sdk_patches_tags([
+            _sdk_patches_module(
+                _sdk_patches_tag(zig_version = "0.2.0", patches = ["//:first.patch"]),
+                duplicate_tag,
+            ),
+        ], versions = ["0.2.0"]),
+        "a version may have only one sdk_patches tag",
+    )
+
+    dep_tag = _sdk_patches_tag(zig_version = "0.2.0", patches = ["//:dep.patch"])
+    asserts.equals(
+        env,
+        (["Only the root module may patch the Zig SDK.", dep_tag], None),
+        handle_sdk_patches_tags([
+            _sdk_patches_module(),
+            _sdk_patches_module(dep_tag, is_root = False),
+        ], versions = ["0.2.0"]),
+        "non-root modules may not patch the SDK",
+    )
+
+    unknown_tag = _sdk_patches_tag(zig_version = "0.3.0", patches = ["//:new.patch"])
+    asserts.equals(
+        env,
+        (["Zig SDK patches name version 0.3.0, which no zig.toolchain tag selects.", unknown_tag], None),
+        handle_sdk_patches_tags([_sdk_patches_module(unknown_tag)], versions = ["0.2.0"]),
+        "patches for an unselected version fail",
+    )
+
+    return unittest.end(env)
+
+_sdk_patches_test = unittest.make(
+    _sdk_patches_test_impl,
+)
+
 def bzlmod_zig_test_suite(name):
     unittest.suite(
         name,
         partial.make(_zig_versions_test, size = "small"),
         partial.make(_merge_version_specs_test, size = "small"),
         partial.make(_parse_zig_index_test, size = "small"),
+        partial.make(_sdk_patches_test, size = "small"),
     )

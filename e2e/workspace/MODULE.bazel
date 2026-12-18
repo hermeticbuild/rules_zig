@@ -40,6 +40,11 @@ zig.toolchain(
 )
 zig.toolchain(zig_version = "0.17.0")
 zig.toolchain(zig_version = "0.16.0")
+zig.sdk_patches(
+    patch_args = ["-p1"],
+    patches = ["//sdk-patches:std.patch"],
+    zig_version = "0.16.0",
+)
 use_repo(zig, "zig_toolchains")
 
 zig_packages = use_extension(
