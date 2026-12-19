@@ -23,6 +23,8 @@ MODE_ARGS = {
 
 MODE_VALUES = ["auto", "debug", "release_safe", "release_small", "release_fast"]
 
+AUTO_MODE_VALUES = ["compilation_mode", "debug", "release_safe", "release_small", "release_fast"]
+
 COMPILATION_MODE_TO_MODE = {
     "dbg": "debug",
     "fastbuild": "debug",
@@ -53,6 +55,10 @@ ATTRS = {
     ),
     "host_mode": attr.label(
         doc = "The build mode setting for the host configuration.",
+        mandatory = True,
+    ),
+    "auto_mode": attr.label(
+        doc = "The build mode that the `auto` build mode resolves to.",
         mandatory = True,
     ),
     "use_cc_common_link": attr.label(
@@ -129,6 +135,10 @@ def _is_exec_configuration(ctx):
 def _resolve_mode(ctx, mode):
     if mode != "auto":
         return mode
+
+    auto_mode = ctx.attr.auto_mode[BuildSettingInfo].value
+    if auto_mode != "compilation_mode":
+        return auto_mode
 
     compilation_mode = ctx.var["COMPILATION_MODE"]
     if compilation_mode not in COMPILATION_MODE_TO_MODE:
