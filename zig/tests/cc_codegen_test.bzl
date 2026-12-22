@@ -176,6 +176,32 @@ def _unsupported_test_impl(ctx):
     asserts.expect_failure(env, ctx.attr.message)
     return analysistest.end(env)
 
+def _incremental_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    emit = assert_find_action(env, "ZigIncrementalCompile")
+    actions = analysistest.target_actions(env)
+    asserts.equals(env, [], [action.mnemonic for action in actions if action.mnemonic == "ZigEmitBitcode"])
+    if emit:
+        raw = emit.outputs.to_list()[0]
+        asserts.true(env, raw.basename.endswith(".raw.bc"))
+        consumers = [action for action in actions if raw in action.inputs.to_list()]
+        asserts.equals(env, ["ZigClangCompile"], [action.mnemonic for action in consumers])
+    return analysistest.end(env)
+
+def _incremental_one_shot_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    assert_find_action(env, "ZigEmitBitcode")
+    actions = analysistest.target_actions(env)
+    asserts.equals(env, [], [action.mnemonic for action in actions if action.mnemonic == "ZigIncrementalCompile"])
+    return analysistest.end(env)
+
+_INCREMENTAL_SETTINGS = _SETTINGS | {canonical_label("@//zig/settings:incremental"): True}
+_incremental_test = analysistest.make(_incremental_test_impl, config_settings = _INCREMENTAL_SETTINGS)
+_incremental_aarch64_test = analysistest.make(_incremental_test_impl, config_settings = _INCREMENTAL_SETTINGS | {
+    "//command_line_option:platforms": canonical_label("@//zig/tests/platforms:aarch64-linux"),
+})
+_incremental_one_shot_test = analysistest.make(_incremental_one_shot_test_impl, config_settings = _INCREMENTAL_SETTINGS)
+
 _worker_test = analysistest.make(_unsupported_test_impl, attrs = {"message": attr.string()}, expect_failure = True, config_settings = _SETTINGS | {canonical_label("@//zig/settings:use_worker"): True})
 _reject_zig_flto_test = analysistest.make(_unsupported_test_impl, attrs = {"message": attr.string()}, expect_failure = True, config_settings = _SETTINGS | {canonical_label("@//zig/settings:zigopt"): ["-flto"]})
 _fuzz_test = analysistest.make(_unsupported_test_impl, attrs = {"message": attr.string()}, expect_failure = True, config_settings = _SETTINGS | {canonical_label("@//zig/settings:zigopt"): ["-ffuzz"]})
@@ -200,7 +226,13 @@ def cc_codegen_test_suite(name):
         ("disabled", _disabled_test, "//zig/tests/simple-binary:binary", {}),
         ("host_enabled", _host_enabled_test, "//zig/tests:exec_settings", {"expected": True}),
         ("host_disabled", _host_disabled_test, "//zig/tests:exec_settings", {"expected": False}),
-        ("worker", _worker_test, "//zig/tests/simple-binary:binary", {"message": "does not support incremental or worker compilation"}),
+        ("worker", _worker_test, "//zig/tests/simple-binary:binary", {"message": "does not support non-incremental worker compilation"}),
+        ("incremental", _incremental_test, "//zig/tests/simple-binary:binary", {}),
+        ("incremental_aarch64", _incremental_aarch64_test, "//zig/tests/simple-binary:binary", {}),
+        ("incremental_test", _incremental_test, "//zig/tests/simple-test:test", {}),
+        ("incremental_shared", _incremental_test, "//zig/tests/simple-shared-library:shared", {}),
+        ("incremental_archive", _incremental_test, "//zig/tests/simple-library:library", {}),
+        ("incremental_llvm_ir", _incremental_one_shot_test, "//zig/tests/emit-attr:static_emit_ir_and_bc_only", {}),
         ("reject_zig_flto", _reject_zig_flto_test, "//zig/tests/simple-binary:binary", {"message": "cannot be combined with Zig option '-flto'"}),
         ("fuzz", _fuzz_test, "//zig/tests/simple-binary:binary", {"message": "cannot be combined with Zig option '-ffuzz'"}),
         ("runtime_mode", _runtime_mode_test, "//zig/tests/simple-binary:binary", {"message": "cannot be combined with Zig option '--debug-rt=Debug'"}),
@@ -216,6 +248,8 @@ def cc_codegen_test_suite(name):
             toolchains.append("@llvm//toolchain:linux_aarch64_to_linux_aarch64")
         if suffix == "split_exec":
             toolchains.append("@llvm//toolchain:linux_aarch64_to_linux_x86_64")
+        if suffix == "incremental_aarch64":
+            toolchains.append("@llvm//toolchain:linux_x86_64_to_linux_aarch64")
         zig_configure_test(
             name = test_name,
             size = "small",

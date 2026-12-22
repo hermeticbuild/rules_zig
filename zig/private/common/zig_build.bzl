@@ -377,6 +377,7 @@ def zig_build_impl(ctx, *, kind):
     build_object = use_cc_common_link or thin_lto or cc_codegen
     emit_raw_ir = thin_lto or cc_codegen
 
+    incremental = settings.incremental
     codegen_toolchain, codegen_features = None, None
     if cc_codegen:
         codegen_toolchain, codegen_features = find_cc_toolchain(
@@ -385,17 +386,22 @@ def zig_build_impl(ctx, *, kind):
             exec_group = "zig_cpp_compile",
             disabled_features = ["thin_lto"],
         )
-        if settings.incremental or settings.use_worker:
-            fail("C/C++ toolchain code generation does not support incremental or worker compilation.")
+        if settings.use_worker and not incremental:
+            fail("C/C++ toolchain code generation does not support non-incremental worker compilation.")
 
-    if settings.incremental and thin_lto:
+        # Zig writes raw bitcode and raw LLVM IR outside its cache. The worker
+        # tracks one such file, so targets that want both compile in one shot.
+        if ctx.attr.emit_llvm_ir:
+            incremental = False
+
+    if incremental and thin_lto:
         fail("ThinLTO is incompatible with incremental Zig compilation.")
     if settings.use_zig_new_linker and thin_lto:
         fail("ThinLTO is incompatible with Zig's new linker.")
 
     worker = None
-    if settings.incremental or settings.use_worker:
-        mode = "Incremental compilation" if settings.incremental else "Zig worker compilation"
+    if incremental or settings.use_worker:
+        mode = "Incremental compilation" if incremental else "Zig worker compilation"
         if zigtoolchaininfo.mode != "file" or zigtoolchaininfo.zig_exe.file.basename.endswith(".exe"):
             fail("{} requires a hermetic Zig toolchain with a POSIX worker adapter.".format(mode))
         version = zigtoolchaininfo.zig_version
@@ -405,8 +411,9 @@ def zig_build_impl(ctx, *, kind):
         if not worker.executable:
             fail("{} requires the worker tool dependency.".format(mode))
 
-    if settings.incremental:
-        if zigtargetinfo.triple.arch != "x86_64" or zigtargetinfo.triple.os != "linux":
+    if incremental:
+        # Zig's own backends limit the targets. Bitcode does not involve them.
+        if not cc_codegen and (zigtargetinfo.triple.arch != "x86_64" or zigtargetinfo.triple.os != "linux"):
             fail("Incremental compilation currently supports x86_64-linux targets only.")
         if ctx.attr.csrcs or ctx.attr.copts or ctx.file.linker_script:
             fail("Incremental compilation requires no C sources/compiler options or linker scripts.")
@@ -628,7 +635,7 @@ def zig_build_impl(ctx, *, kind):
     if settings.use_zig_new_linker:
         if output_kind == "executable":
             args.add("-fnew-linker")
-        elif output_kind == "shared_library" and settings.incremental:
+        elif output_kind == "shared_library" and incremental:
             # Zig 0.17 defaults to the new ELF linker in incremental Debug builds.
             # Shared libraries linked with it can crash on load.
             args.add_all(["-fllvm", "-flld"])
@@ -740,7 +747,7 @@ def zig_build_impl(ctx, *, kind):
                 data = direct_data,
             )
 
-            if settings.incremental and cdeps_inputs:
+            if incremental and cdeps_inputs:
                 # Intentional user-facing warning for the accepted compiler limitation.
                 # buildifier: disable=print
                 print(
@@ -826,7 +833,7 @@ def zig_build_impl(ctx, *, kind):
         zigtoolchaininfo = zigtoolchaininfo,
         command = command,
         compiler_args = args,
-        incremental = settings.incremental,
+        incremental = incremental,
         worker = worker,
         outputs = compile_outputs,
         inputs = inputs,

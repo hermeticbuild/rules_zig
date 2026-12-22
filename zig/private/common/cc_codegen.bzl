@@ -39,6 +39,8 @@ def zig_cc_codegen_validate(ctx, *, zigtoolchaininfo, settings, root_module):
     # -ffuzz: needs Zig's fuzzing runtime integration
     # --debug-rt: cannot control our separately selected compiler-rt mode.
     for option in options:
+        if settings.incremental and (option == "-fno-incremental" or option.startswith("--listen")):
+            fail("Remove Zig option '{}': incremental builds turn on -fincremental and --listen themselves.".format(option))
         if option in ("-fno-llvm", "-flibllvm", "-flld", "-fno-PIC", "-target", "-ffuzz", "--debug-rt") or option.startswith(("-ofmt=", "-flto", "-femit-", "-fno-emit-", "--verbose-llvm-", "--debug-rt=")):
             fail("C/C++ toolchain code generation cannot be combined with Zig option '{}'.".format(option))
 
