@@ -197,6 +197,7 @@ def _define_gnu_libc_link_test(*, fully_static, config_settings):
 _gnu_libc_dynamic_test = _define_gnu_libc_link_test(fully_static = False, config_settings = {})
 _gnu_libc_static_test = _define_gnu_libc_link_test(fully_static = True, config_settings = {"//command_line_option:features": ["fully_static_link"]})
 _gnu_libc_static_linkopt_test = _define_gnu_libc_link_test(fully_static = True, config_settings = {"//command_line_option:linkopt": ["-static"]})
+_gnu_libc_inherited_static_test = _define_gnu_libc_link_test(fully_static = True, config_settings = {})
 
 def use_cc_common_link_test_suite(name):
     unittest.suite(
@@ -229,4 +230,5 @@ def use_cc_common_link_test_suite(name):
         partial.make(_gnu_libc_dynamic_test, target_under_test = "//zig/tests/simple-binary:binary", size = "small", target_compatible_with = _LINUX_AMD64_COMPATIBILITY),
         partial.make(_gnu_libc_static_test, target_under_test = "//zig/tests/simple-binary:binary", size = "small", target_compatible_with = _LINUX_AMD64_COMPATIBILITY),
         partial.make(_gnu_libc_static_linkopt_test, target_under_test = "//zig/tests/simple-binary:binary", size = "small", target_compatible_with = _LINUX_AMD64_COMPATIBILITY),
+        partial.make(_gnu_libc_inherited_static_test, target_under_test = "//zig/tests/simple-binary:binary_static_link_flag", size = "small", target_compatible_with = _LINUX_AMD64_COMPATIBILITY),
     )

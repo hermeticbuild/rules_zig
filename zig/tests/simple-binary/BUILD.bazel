@@ -33,6 +33,20 @@ zig_binary(
     deps = [":native_link_flags"],
 )
 
+cc_library(
+    name = "static_link_flag",
+    linkopts = ["-static"],
+    tags = ["manual"],
+)
+
+zig_binary(
+    name = "binary_static_link_flag",
+    main = "main.zig",
+    tags = ["manual"],
+    visibility = ["//zig/tests:__pkg__"],
+    deps = [":static_link_flag"],
+)
+
 zig_binary(
     name = "binary_no_compiler_runtime",
     compiler_runtime = "exclude",

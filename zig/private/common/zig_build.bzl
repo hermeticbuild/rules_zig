@@ -265,6 +265,22 @@ def _executable_extension(os):
 def _object_extension(os):
     return ".obj" if os == "windows" else ".o"
 
+def _is_fully_static_link(feature_configuration, linkopts, global_linkopts, linker_inputs):
+    if cc_common.is_enabled(feature_configuration = feature_configuration, feature_name = "fully_static_link"):
+        return True
+
+    static_flags = ("-static", "-static-pie")
+    if any([flag in linkopts or flag in global_linkopts for flag in static_flags]):
+        return True
+
+    # cc_common.link also forwards flags from native dependencies. Check them
+    # once at the final link, where we have to choose the archive group.
+    for linker_input in linker_inputs.to_list():
+        for flag in linker_input.user_link_flags:
+            if flag in static_flags:
+                return True
+    return False
+
 def _references_auto_c(root_module):
     """Whether any module imports the automatic `c` module; if none does, skip generating it."""
     contexts = [root_module.module_context] + root_module.transitive_module_contexts.to_list()
@@ -960,10 +976,12 @@ def zig_build_impl(ctx, *, kind):
         # --as-needed local to these libraries and rescan static archives.
         triple = zigtargetinfo.triple
         if triple.os == "linux" and triple.abi and triple.abi.startswith("gnu"):
-            fully_static = cc_common.is_enabled(
-                feature_configuration = feature_configuration,
-                feature_name = "fully_static_link",
-            ) or any([flag in linkopts or flag in ctx.fragments.cpp.linkopts for flag in ("-static", "-static-pie")])
+            fully_static = _is_fully_static_link(
+                feature_configuration,
+                linkopts,
+                ctx.fragments.cpp.linkopts,
+                root_module.cc_info.linking_context.linker_inputs,
+            )
             linkopts.append("-Wl,--push-state,--as-needed")
             if fully_static:
                 linkopts.append("-Wl,--start-group")
