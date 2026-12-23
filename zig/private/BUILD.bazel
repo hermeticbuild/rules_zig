@@ -86,13 +86,6 @@ bzl_library(
 )
 
 bzl_library(
-    name = "zig_worker_binary",
-    srcs = ["zig_worker_binary.bzl"],
-    visibility = ["//zig/private/worker:__pkg__"],
-    deps = [":zig_binary"],
-)
-
-bzl_library(
     name = "zig_static_library",
     srcs = ["zig_static_library.bzl"],
     visibility = ["//zig:__subpackages__"],
@@ -212,7 +205,6 @@ filegroup(
         ":zig_test.bzl",
         ":zig_toolchain.bzl",
         ":zig_toolchain_header.bzl",
-        ":zig_worker_binary.bzl",
         "//zig/private/bzlmod:all_files",
         "//zig/private/common:all_files",
         "//zig/private/packages:all_files",

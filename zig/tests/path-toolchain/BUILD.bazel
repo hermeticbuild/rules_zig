@@ -15,12 +15,3 @@ toolchain(
     toolchain = ":path_zig_toolchain_impl",
     toolchain_type = "//zig:toolchain_type",
 )
-
-# Stand in for a compiler built from source when bootstrapping is enabled.
-toolchain(
-    name = "bootstrapped_zig_toolchain",
-    tags = ["manual"],
-    target_settings = ["//zig/config/bootstrapped:bootstrap_enabled"],
-    toolchain = ":path_zig_toolchain_impl",
-    toolchain_type = "//zig:toolchain_type",
-)
