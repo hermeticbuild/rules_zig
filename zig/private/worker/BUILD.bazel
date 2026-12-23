@@ -1,6 +1,4 @@
-load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
-load("//zig:defs.bzl", "zig_binary", "zig_test")
-load(":non_incremental_binary.bzl", "non_incremental_binary")
+load("//zig:defs.bzl", "zig_binary", "zig_configure_binary", "zig_test")
 
 config_setting(
     name = "incremental_enabled",
@@ -31,16 +29,19 @@ filegroup(
     name = "all_files",
     srcs = [
         ":BUILD.bazel",
-        ":non_incremental_binary.bzl",
         ":worker.zig",
     ],
     visibility = ["//zig/private:__pkg__"],
 )
 
-non_incremental_binary(
+# Build the worker without depending on itself or building a second Zig compiler.
+zig_configure_binary(
     name = "configured_worker",
     actual = "worker",
+    bootstrapped = 0,
+    incremental = 0,
     tags = ["manual"],
+    use_worker = 0,
 )
 
 zig_binary(
@@ -64,10 +65,4 @@ zig_test(
     main = "worker.zig",
     tags = ["manual"],
     zigopts = ["-mcpu=baseline"],
-)
-
-bzl_library(
-    name = "non_incremental_binary",
-    srcs = ["non_incremental_binary.bzl"],
-    visibility = ["//zig:__subpackages__"],
 )

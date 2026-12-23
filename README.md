@@ -133,6 +133,10 @@ reuse those caches without a shared cache mount. Direct actions, including
 the worker's own build, use the cache configuration above. If you also
 enable `incremental`, it takes precedence for target compilations.
 
+The `zig_configure*` rules accept both settings. For example, set
+`incremental = 0` and `use_worker = 0` to build a tool directly even when
+the rest of the build uses workers. Omit either attribute to inherit its setting.
+
 #### Zig's new ELF linker
 
 With Zig 0.17.x on x86-64 Linux, `--@rules_zig//zig/settings:use_zig_new_linker`
