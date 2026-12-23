@@ -2,7 +2,6 @@
 
 load("@bazel_skylib//lib:partial.bzl", "partial")
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts", "unittest")
-load("//zig:defs.bzl", "zig_configure_test")
 load("//zig/private/providers:zig_settings_info.bzl", "ZigSettingsInfo")
 load(":util.bzl", "assert_find_action", "assert_find_unique_option", "assert_flag_set", "assert_flag_unset", "canonical_label")
 
@@ -18,14 +17,14 @@ _LINUX = canonical_label("@//zig/tests/platforms:x86_64-linux")
 # Keep positive cases independent of the SDK selected by the surrounding CI job.
 # In particular, a Windows target must still use a supported execution toolchain
 # when checking the target-OS restriction.
-_BASE_SETTINGS = {
+_SETTINGS = {
+    _INCREMENTAL: True,
+    _USE_WORKER: False,
     _VERSION: "0.17.1",
     _PLATFORMS: _LINUX,
     _EXEC_PLATFORMS: [canonical_label("@buildbuddy_toolchain//:platform_linux_x86_64")],
     canonical_label("@//zig/settings:use_cc_common_link"): False,
 }
-
-_SETTINGS = _BASE_SETTINGS | {_INCREMENTAL: True, _USE_WORKER: False}
 
 _CC_SETTINGS = _SETTINGS | {
     canonical_label("@//zig/settings:use_cc_common_link"): True,
@@ -89,7 +88,23 @@ def _worker_test_impl(ctx):
 
 _worker_test = analysistest.make(
     _worker_test_impl,
-    config_settings = _BASE_SETTINGS,
+    config_settings = _SETTINGS | {_INCREMENTAL: False, _USE_WORKER: True},
+)
+
+def _worker_bootstrap_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    compile = assert_find_action(env, "ZigBuildExe")
+    if compile:
+        asserts.true(env, "_x86_64-linux/zig" in compile.argv[0], compile.argv[0])
+    return analysistest.end(env)
+
+_worker_bootstrap_test = analysistest.make(
+    _worker_bootstrap_test_impl,
+    config_settings = _SETTINGS | {
+        _USE_WORKER: True,
+        canonical_label("@//zig/settings:bootstrapped"): True,
+        _TOOLCHAINS: [canonical_label("@//zig/tests/path-toolchain:bootstrapped_zig_toolchain")],
+    },
 )
 
 def _binary_test_impl(ctx):
@@ -122,7 +137,7 @@ def _binary_test_impl(ctx):
 
 _binary_test = analysistest.make(
     _binary_test_impl,
-    config_settings = _BASE_SETTINGS | {_USE_ZIG_NEW_LINKER: True},
+    config_settings = _SETTINGS | {_USE_WORKER: True, _USE_ZIG_NEW_LINKER: True},
 )
 
 def _test_binary_test_impl(ctx):
@@ -397,26 +412,13 @@ _unsupported_c_sources_test = analysistest.make(
 )
 
 def incremental_test_suite(name):
-    # Exercise worker selection through the public transition, including
-    # incremental compilation taking precedence when both flags are set.
-    _worker_test(
-        name = name + "_worker",
-        size = "small",
-        tags = ["manual"],
-        target_under_test = "//zig/tests/incremental:binary",
-    )
-    _binary_test(
-        name = name + "_binary",
-        size = "small",
-        tags = ["manual"],
-        target_under_test = "//zig/tests/incremental:binary",
-    )
     unittest.suite(
         name,
         # Test action selection and primary output ownership.
         partial.make(_disabled_test, target_under_test = "//zig/tests/incremental:binary", size = "small"),
-        partial.make(zig_configure_test, actual = name + "_worker", incremental = 0, use_worker = 1, size = "small"),
-        partial.make(zig_configure_test, actual = name + "_binary", incremental = 1, use_worker = 1, size = "small"),
+        partial.make(_worker_test, target_under_test = "//zig/tests/incremental:binary", size = "small"),
+        partial.make(_worker_bootstrap_test, target_under_test = "//zig/private/worker:tool", size = "small"),
+        partial.make(_binary_test, target_under_test = "//zig/tests/incremental:binary", size = "small"),
         partial.make(_test_binary_test, target_under_test = "//zig/tests/incremental:test_binary", size = "small"),
         partial.make(_static_library_test, target_under_test = "//zig/tests/incremental:static_library", size = "small"),
         partial.make(_shared_library_test, target_under_test = "//zig/tests/incremental:shared_library", size = "small"),

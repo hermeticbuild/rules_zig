@@ -55,12 +55,17 @@ def _zig_binary_impl(ctx):
     docs, docs_groups = zig_docs_impl(ctx, kind = "zig_binary")
     return build + docs + [OutputGroupInfo(**(build_groups | docs_groups))]
 
-zig_binary = rule(
-    _zig_binary_impl,
-    attrs = ATTRS,
-    doc = DOC,
-    executable = True,
-    toolchains = TOOLCHAINS,
-    exec_groups = EXEC_GROUPS,
-    fragments = FRAGMENTS,
-)
+def zig_binary_rule(*, cfg = None):
+    """Define zig_binary with an optional incoming configuration transition."""
+    return rule(
+        _zig_binary_impl,
+        attrs = ATTRS,
+        cfg = cfg,
+        doc = DOC,
+        executable = True,
+        toolchains = TOOLCHAINS,
+        exec_groups = EXEC_GROUPS,
+        fragments = FRAGMENTS,
+    )
+
+zig_binary = zig_binary_rule()

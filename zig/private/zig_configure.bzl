@@ -135,10 +135,6 @@ def _zig_transition_impl(settings, attr):
         result["//zig/settings:host_zigopt"] = attr.host_zigopt
     if attr.use_standalone_translate_c != -1:
         result["//zig/settings:use_standalone_translate_c"] = attr.use_standalone_translate_c == 1
-    if attr.incremental != -1:
-        result["//zig/settings:incremental"] = attr.incremental == 1
-    if attr.use_worker != -1:
-        result["//zig/settings:use_worker"] = attr.use_worker == 1
     if attr.bootstrapped != -1:
         result["//zig/settings:bootstrapped"] = attr.bootstrapped == 1
     return result
@@ -162,8 +158,6 @@ _zig_transition = transition(
         "//zig/settings:zigopt",
         "//zig/settings:host_zigopt",
         "//zig/settings:use_standalone_translate_c",
-        "//zig/settings:incremental",
-        "//zig/settings:use_worker",
         "//zig/settings:bootstrapped",
     ],
     outputs = [
@@ -183,8 +177,6 @@ _zig_transition = transition(
         "//zig/settings:zigopt",
         "//zig/settings:host_zigopt",
         "//zig/settings:use_standalone_translate_c",
-        "//zig/settings:incremental",
-        "//zig/settings:use_worker",
         "//zig/settings:bootstrapped",
     ],
 )
@@ -311,16 +303,6 @@ This is an advanced feature that can conflict with attributes, build settings, a
 Use this at your own risk of hitting undefined behaviors.
 """,
             mandatory = False,
-        ),
-        "incremental": attr.int(
-            doc = "Use incremental Zig compilation. -1 preserves the current setting, 0 disables it, and 1 enables it.",
-            values = [-1, 0, 1],
-            default = -1,
-        ),
-        "use_worker": attr.int(
-            doc = "Use a persistent worker for ordinary Zig compilation. -1 preserves the current setting, 0 disables it, and 1 enables it. Incremental compilation takes precedence.",
-            values = [-1, 0, 1],
-            default = -1,
         ),
         "bootstrapped": attr.int(
             doc = (
