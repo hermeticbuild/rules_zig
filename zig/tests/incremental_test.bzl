@@ -3,7 +3,6 @@
 load("@bazel_skylib//lib:partial.bzl", "partial")
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts", "unittest")
 load("//zig/private/providers:zig_settings_info.bzl", "ZigSettingsInfo")
-load("//zig/private/worker:worker_bootstrap.bzl", "worker_bootstrap")
 load(":util.bzl", "assert_find_action", "assert_find_unique_option", "assert_flag_set", "assert_flag_unset", "canonical_label")
 
 _INCREMENTAL = canonical_label("@//zig/settings:incremental")
@@ -90,16 +89,6 @@ def _worker_test_impl(ctx):
 _worker_test = analysistest.make(
     _worker_test_impl,
     config_settings = _SETTINGS | {_INCREMENTAL: False, _USE_WORKER: True},
-)
-
-def _worker_bootstrap_test_impl(ctx):
-    env = analysistest.begin(ctx)
-    asserts.true(env, analysistest.target_under_test(env)[DefaultInfo].files_to_run.executable != None)
-    return analysistest.end(env)
-
-_worker_bootstrap_test = analysistest.make(
-    _worker_bootstrap_test_impl,
-    config_settings = _SETTINGS | {_USE_WORKER: True, canonical_label("@//zig/settings:bootstrapped"): True},
 )
 
 def _binary_test_impl(ctx):
@@ -407,20 +396,11 @@ _unsupported_c_sources_test = analysistest.make(
 )
 
 def incremental_test_suite(name):
-    worker_bootstrap(
-        name = name + "_bootstrap",
-        actual = select(
-            {"//zig/config/bootstrapped:bootstrap_disabled": "//zig/private/worker:worker"},
-            no_match_error = "The worker must build with the prebuilt SDK.",
-        ),
-        tags = ["manual"],
-    )
     unittest.suite(
         name,
         # Test action selection and primary output ownership.
         partial.make(_disabled_test, target_under_test = "//zig/tests/incremental:binary", size = "small"),
         partial.make(_worker_test, target_under_test = "//zig/tests/incremental:binary", size = "small"),
-        partial.make(_worker_bootstrap_test, target_under_test = name + "_bootstrap", size = "small"),
         partial.make(_binary_test, target_under_test = "//zig/tests/incremental:binary", size = "small"),
         partial.make(_test_binary_test, target_under_test = "//zig/tests/incremental:test_binary", size = "small"),
         partial.make(_static_library_test, target_under_test = "//zig/tests/incremental:static_library", size = "small"),

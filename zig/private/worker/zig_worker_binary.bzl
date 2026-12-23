@@ -18,7 +18,7 @@ _worker_bootstrap_transition = transition(
     ],
 )
 
-def _worker_bootstrap_impl(ctx):
+def _zig_worker_binary_impl(ctx):
     actual = ctx.attr.actual[DefaultInfo]
 
     # Executable forwarding rules must own their executable artifact. The build
@@ -34,8 +34,8 @@ def _worker_bootstrap_impl(ctx):
         runfiles = ctx.runfiles(files = [actual.files_to_run.executable]).merge(actual.default_runfiles),
     )]
 
-worker_bootstrap = rule(
-    implementation = _worker_bootstrap_impl,
+zig_worker_binary = rule(
+    implementation = _zig_worker_binary_impl,
     executable = True,
     cfg = _worker_bootstrap_transition,
     attrs = {

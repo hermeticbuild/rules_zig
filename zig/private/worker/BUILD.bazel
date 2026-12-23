@@ -1,6 +1,6 @@
 load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
 load("//zig:defs.bzl", "zig_binary", "zig_test")
-load(":worker_bootstrap.bzl", "worker_bootstrap")
+load(":zig_worker_binary.bzl", "zig_worker_binary")
 
 config_setting(
     name = "incremental_enabled",
@@ -32,12 +32,12 @@ filegroup(
     srcs = [
         ":BUILD.bazel",
         ":worker.zig",
-        ":worker_bootstrap.bzl",
+        ":zig_worker_binary.bzl",
     ],
     visibility = ["//zig/private:__pkg__"],
 )
 
-worker_bootstrap(
+zig_worker_binary(
     name = "configured_worker",
     actual = "worker",
     tags = ["manual"],
@@ -67,7 +67,7 @@ zig_test(
 )
 
 bzl_library(
-    name = "worker_bootstrap",
-    srcs = ["worker_bootstrap.bzl"],
+    name = "zig_worker_binary",
+    srcs = ["zig_worker_binary.bzl"],
     visibility = ["//zig:__subpackages__"],
 )
