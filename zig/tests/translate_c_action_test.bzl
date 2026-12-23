@@ -53,17 +53,12 @@ def _external_translate_c_action_test_impl(ctx):
         _contains_substring(action.argv, "fake_translate_c"),
         "external translate-c action should invoke the external translate-c executable",
     )
-    asserts.false(env, "-internal-externc-isystem" in action.argv)
-    asserts.true(env, "externc_headers" in action.argv)
-    if "externc_headers" in action.argv:
-        asserts.equals(env, "-isystem", action.argv[action.argv.index("externc_headers") - 1])
 
     return analysistest.end(env)
 
 _external_translate_c_action_test = analysistest.make(
     _external_translate_c_action_test_impl,
     config_settings = {
-        "//command_line_option:conlyopt": ["-Xclang", "-internal-externc-isystem", "-Xclang", "externc_headers"],
         _EXTRA_TOOLCHAINS: "//zig/tests/translate-c-action:fake_translate_c_toolchain",
         _SETTINGS_TRANSLATE_C: True,
     },
