@@ -956,6 +956,22 @@ def zig_build_impl(ctx, *, kind):
     if use_cc_common_link:
         is_shared_library = kind == "zig_shared_library"
 
+        # Match Zig's libcFullLinkFlags for an external GNU/Linux libc. Keep
+        # --as-needed local to these libraries and rescan static archives.
+        triple = zigtargetinfo.triple
+        if triple.os == "linux" and triple.abi and triple.abi.startswith("gnu"):
+            fully_static = cc_common.is_enabled(
+                feature_configuration = feature_configuration,
+                feature_name = "fully_static_link",
+            ) or any([flag in linkopts or flag in ctx.fragments.cpp.linkopts for flag in ("-static", "-static-pie")])
+            linkopts.append("-Wl,--push-state,--as-needed")
+            if fully_static:
+                linkopts.append("-Wl,--start-group")
+            linkopts.extend(["-lm", "-lpthread", "-lc", "-ldl", "-lrt", "-lutil"])
+            if fully_static:
+                linkopts.append("-Wl,--end-group")
+            linkopts.append("-Wl,--pop-state")
+
         # ThinLTO uses the rules_cc allowlist available with Bazel 9.
         # Ordinary links retain the compatibility wrapper for Bazel 8.
         link = cc_common.link if thin_lto else cc_common_link
