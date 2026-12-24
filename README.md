@@ -191,9 +191,14 @@ it does not promise identical code or performance to Zig's libLLVM pipeline.
 Compilation uses `build-obj`/`test-obj`, so `builtin.output_mode` is `.Obj`.
 LLVM output groups expose raw IR before Clang optimization. Auxiliary-only
 static-library targets (`emit_bin = False`) skip native compilation and linking.
-Assembly output, incremental/worker compilation, embedded C sources, custom
-linker scripts and Zig fuzzing instrumentation (`-ffuzz`) are currently
-unsupported. Build C sources in `cc_library` dependencies.
+Assembly output, `use_worker`, embedded C sources, custom linker scripts and
+Zig fuzzing instrumentation (`-ffuzz`) are currently unsupported. Build C
+sources in `cc_library` dependencies.
+
+Combine it with `incremental` to keep Zig's analysis warm between edits, on any
+target platform. Clang still compiles the entire module. Targets that set
+`emit_llvm_ir` compile in one shot. With Zig 0.17, restart the worker after removing or renaming an `export`: its LLVM backend keeps the old
+symbol until then.
 
 ThreadSanitizer and trace-pc-guard coverage require configuring both Zig's
 instrumentation options and the C/C++ toolchain's corresponding passes and

@@ -96,6 +96,7 @@ const EmitKind = enum {
     @"asm",
     llvm_ir,
     llvm_bc,
+    raw_bc,
 
     fn flag(kind: EmitKind) []const u8 {
         return switch (kind) {
@@ -103,6 +104,7 @@ const EmitKind = enum {
             .@"asm" => "-femit-asm",
             .llvm_ir => "-femit-llvm-ir",
             .llvm_bc => "-femit-llvm-bc",
+            .raw_bc => "--verbose-llvm-bc",
         };
     }
 };
@@ -170,7 +172,10 @@ const Compilation = struct {
             try outputs.append(a, output);
             emissions_start -= 1;
         }
-        if (outputs.items.len == 0 or emit_bin != emitted.contains(.bin)) return error.InvalidCompilationRequest;
+        const raw = emitted.contains(.raw_bc);
+        const object = command == .@"build-obj" or command == .@"test-obj";
+        if (raw and (!object or outputs.items.len != 1)) return error.InvalidCompilationRequest;
+        if (outputs.items.len == 0 or emit_bin != (emitted.contains(.bin) or raw)) return error.InvalidCompilationRequest;
         std.mem.reverse(EmittedOutput, outputs.items);
 
         const arguments = data[0..emissions_start];
@@ -220,7 +225,8 @@ const Compilation = struct {
         }
 
         const naming = try result.binNameOptions();
-        if (naming.cpu_arch != .x86_64 or naming.os_tag != .linux) return error.UnsupportedCompilationRequest;
+        // Clang, not Zig's incremental backend, compiles raw bitcode.
+        if (!raw and (naming.cpu_arch != .x86_64 or naming.os_tag != .linux)) return error.UnsupportedCompilationRequest;
         return result;
     }
 
@@ -278,6 +284,7 @@ const Compilation = struct {
             .@"asm" => .@"asm",
             .llvm_ir => .llvm_ir,
             .llvm_bc => .llvm_bc,
+            .raw_bc => return error.UnsupportedCompilationRequest,
         };
         return artifact.cacheName(a, try self.binNameOptions());
     }
@@ -387,6 +394,7 @@ const Session = struct {
     root: []const u8,
     cwd: []const u8,
     cache: []const u8,
+    raw_bc: ?[]const u8,
     generation: usize,
     stderr: Io.File,
     stderr_offset: u64 = 0,
@@ -495,8 +503,14 @@ const Worker = struct {
             try argv.append("-static");
         }
 
+        var raw_bc: ?[]const u8 = null;
         var emit_bin = false;
         for (compilation.outputs) |output| {
+            if (output.kind == .raw_bc) {
+                raw_bc = try std.fs.path.join(a, &.{ root, "raw.bc" });
+                try argv.append(try std.fmt.allocPrint(a, "{s}={s}", .{ output.kind.flag(), raw_bc.? }));
+                continue;
+            }
             try argv.append(output.kind.flag());
 
             if (output.kind == .bin) {
@@ -504,7 +518,7 @@ const Worker = struct {
             }
         }
 
-        if (!emit_bin) {
+        if (!emit_bin and raw_bc == null) {
             try argv.append("-fno-emit-bin");
         }
 
@@ -524,6 +538,7 @@ const Worker = struct {
             .root = root,
             .cwd = cwd,
             .cache = cache,
+            .raw_bc = raw_bc,
             .generation = self.generation,
             .stderr = stderr,
             .child = undefined,
@@ -639,6 +654,14 @@ const Worker = struct {
         const inputs_ready_at = Io.Clock.awake.now(self.io);
 
         // Artifact names are under our control, independent of Bazel's output path.
+        // Zig writes --verbose-llvm-bc outside its cache. A successful update
+        // without a new dump must fail publication instead of returning stale IR.
+        if (s.raw_bc) |path| {
+            Dir.cwd().deleteFile(self.io, path) catch |err| switch (err) {
+                error.FileNotFound => {},
+                else => return err,
+            };
+        }
         const client: std.zig.Client = .{ .in = &s.reader.interface, .out = &s.writer.interface };
         try client.serveBodylessMessage(.update);
 
@@ -734,7 +757,7 @@ const Worker = struct {
 
         const artifacts = try a.alloc([]const u8, compilation.outputs.len);
         for (artifacts, compilation.outputs) |*artifact, output| {
-            artifact.* = try std.fs.path.join(a, &.{
+            artifact.* = s.raw_bc orelse try std.fs.path.join(a, &.{
                 s.cache,
                 "o",
                 digest orelse return error.MissingEmitDigest,
@@ -1058,6 +1081,27 @@ const test_trailer = [_][]const u8{
     "--",
     "name=probe",
 };
+
+test "raw bitcode is the only output of an incremental object request, on any platform" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const raw = [_][]const u8{"--verbose-llvm-bc=out=raw.bc"};
+    const flags = [_][]const u8{ "-fllvm", "-fno-libllvm", "-fno-lld", "-fno-emit-bin", "-Mroot=main.zig" };
+    inline for (.{ "x86_64-linux-gnu.2.28", "aarch64-linux-gnu.2.28", "aarch64-macos", "x86_64-macos" }) |target| {
+        const args = test_setup ++ [_][]const u8{ "-target", target } ++ flags;
+        const result = try Compilation.parse(a, .@"build-obj", &(args ++ raw ++ test_trailer));
+        try std.testing.expectEqualStrings("out=raw.bc", result.outputs[0].path);
+        _ = try Compilation.parse(a, .@"test-obj", &(args ++ raw ++ test_trailer));
+        try std.testing.expectEqualStrings("-Mroot=main.zig", result.arguments[result.arguments.len - 1]);
+        try std.testing.expectError(error.InvalidCompilationRequest, Compilation.parse(a, .@"build-obj", &(args ++ raw ++ [_][]const u8{"-femit-bin=probe.o"} ++ test_trailer)));
+        try std.testing.expectError(error.InvalidCompilationRequest, Compilation.parse(a, .@"build-exe", &(args ++ raw ++ test_trailer)));
+    }
+    const arm = test_setup ++ [_][]const u8{ "-target", "aarch64-linux", "-Mroot=main.zig" };
+    try std.testing.expectError(error.UnsupportedCompilationRequest, Compilation.parse(a, .@"build-obj", &(arm ++ [_][]const u8{"-femit-bin=probe.o"} ++ test_trailer)));
+    const mac = test_setup ++ [_][]const u8{ "-target", "aarch64-macos", "-Mroot=main.zig" };
+    try std.testing.expectError(error.UnsupportedCompilationRequest, Compilation.parse(a, .@"build-obj", &(mac ++ [_][]const u8{"-femit-bin=probe.o"} ++ test_trailer)));
+}
 
 test "request framing uses the last separator and preserves compiler arguments" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
