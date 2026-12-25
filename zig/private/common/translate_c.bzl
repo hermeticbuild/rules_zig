@@ -35,6 +35,7 @@ _APPLE_DEFAULT_TOOLCHAIN_INCLUDE_DIRS = _DEFAULT_SYSROOT_INCLUDE_DIRS + [
 _TRANSLATE_C_2_MIN_ZIG_VERSION = "0.17.0"
 
 _TRANSLATED_ARGS = {
+    "-internal-externc-isystem": "-isystem",
     "-internal-isystem": "-isystem",
 }
 
