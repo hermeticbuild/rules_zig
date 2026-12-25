@@ -1,21 +1,24 @@
-"""Build the worker through ordinary Zig rules without a worker dependency."""
+"""Build the worker with the prebuilt SDK and without a dependency on itself."""
 
-def _disable_workers_impl(_, __):
+def _worker_bootstrap_transition_impl(_, __):
     return {
+        # Otherwise disabling workers can build a second copy of Zig from source.
+        "//zig/settings:bootstrapped": False,
         "//zig/settings:incremental": False,
         "//zig/settings:use_worker": False,
     }
 
-_disable_workers = transition(
-    implementation = _disable_workers_impl,
+_worker_bootstrap_transition = transition(
+    implementation = _worker_bootstrap_transition_impl,
     inputs = [],
     outputs = [
+        "//zig/settings:bootstrapped",
         "//zig/settings:incremental",
         "//zig/settings:use_worker",
     ],
 )
 
-def _non_incremental_binary_impl(ctx):
+def _zig_worker_binary_impl(ctx):
     actual = ctx.attr.actual[DefaultInfo]
 
     # Executable forwarding rules must own their executable artifact. The build
@@ -31,10 +34,10 @@ def _non_incremental_binary_impl(ctx):
         runfiles = ctx.runfiles(files = [actual.files_to_run.executable]).merge(actual.default_runfiles),
     )]
 
-non_incremental_binary = rule(
-    implementation = _non_incremental_binary_impl,
+zig_worker_binary = rule(
+    implementation = _zig_worker_binary_impl,
     executable = True,
-    cfg = _disable_workers,
+    cfg = _worker_bootstrap_transition,
     attrs = {
         "actual": attr.label(mandatory = True, executable = True, cfg = "target"),
         "_allowlist_function_transition": attr.label(
