@@ -2,7 +2,9 @@
 
 load("@bazel_features//:features.bzl", "bazel_features")
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
+load("@rules_cc//cc/toolchains:fdo_profile.bzl", "fdo_profile")
 load("//zig:defs.bzl", "zig_configure_test")
 load("//zig/private/providers:zig_settings_info.bzl", "ZigSettingsInfo")
 load(":util.bzl", "assert_find_action", "canonical_label")
@@ -69,9 +71,57 @@ def _distributed_lto_test_impl(ctx):
         asserts.true(env, compile.outputs.to_list()[0] in link.inputs.to_list())
     return analysistest.end(env)
 
-_distributed_lto_test = analysistest.make(_distributed_lto_test_impl, config_settings = _SETTINGS | {
+_DISTRIBUTED = {
     "//command_line_option:features": ["thin_lto", "-thin_lto_all_linkstatic_use_shared_nonlto_backends"],
-})
+}
+
+_distributed_lto_test = analysistest.make(_distributed_lto_test_impl, config_settings = _SETTINGS | _DISTRIBUTED)
+
+def _fdo_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    raw = assert_find_action(env, "ZigEmitBitcode").outputs.to_list()[0]
+    profiled = []
+    for action in analysistest.target_actions(env):
+        if action.mnemonic not in ("ZigClangCompile", "ZigThinLTOPrepare", "CcLtoBackendCompile"):
+            continue
+        inputs = action.inputs.to_list()
+        flags = [arg for arg in action.argv if arg.startswith(("-fprofile-generate=", "-fprofile-use="))]
+        if raw not in inputs:
+            # Neither compiler-rt nor the ThinLTO backend should read the profile.
+            asserts.equals(env, [], flags)
+            asserts.false(env, any([f.extension == "profdata" for f in inputs]))
+            continue
+        profiled.append(action.mnemonic)
+        if ctx.attr.instrument:
+            asserts.equals(env, ["-fprofile-generate=profiles"], flags)
+        else:
+            profiles = [f.path for f in inputs if f.extension == "profdata"]
+            asserts.equals(env, 1, len(profiles))
+            asserts.equals(env, ["-fprofile-use=" + path for path in profiles], flags)
+    asserts.equals(env, [ctx.attr.compile_action], profiled)
+    return analysistest.end(env)
+
+def _fdo_test(*, instrument, distributed):
+    profile = {
+        "//command_line_option:fdo_instrument": "profiles",
+    } if instrument else {
+        "//command_line_option:fdo_profile": canonical_label("@//zig/tests:codegen_profile"),
+    }
+    return analysistest.make(
+        _fdo_test_impl,
+        attrs = {
+            "instrument": attr.bool(default = instrument),
+            "compile_action": attr.string(default = "ZigThinLTOPrepare" if distributed else "ZigClangCompile"),
+        },
+        config_settings = _SETTINGS | profile | (_DISTRIBUTED if distributed else {}) | {
+            "//command_line_option:compilation_mode": "opt",
+        },
+    )
+
+_instrument_test = _fdo_test(instrument = True, distributed = False)
+_optimize_test = _fdo_test(instrument = False, distributed = False)
+_thin_instrument_test = _fdo_test(instrument = True, distributed = True)
+_thin_optimize_test = _fdo_test(instrument = False, distributed = True)
 
 def _exclude_runtime_test_impl(ctx):
     env = analysistest.begin(ctx)
@@ -214,6 +264,11 @@ def cc_codegen_test_suite(name):
     Args:
         name: Test suite name.
     """
+    if bazel_features.cc.cc_common_is_in_rules_cc:
+        # Analysis only. No compiler reads this placeholder.
+        write_file(name = "codegen_profile_data", out = "codegen.profdata", content = [])
+        fdo_profile(name = "codegen_profile", profile = "codegen_profile_data")
+
     tests = []
     for suffix, test_rule, target, attrs in [
         ("binary", _pipeline_test, "//zig/tests/simple-binary:binary", {}),
@@ -240,6 +295,10 @@ def cc_codegen_test_suite(name):
     ] + ([
         ("split_exec", _split_exec_test, "//zig/tests/simple-binary:binary_split_exec", {}),
         ("distributed_lto", _distributed_lto_test, "//zig/tests/simple-binary:binary", {}),
+        ("instrument", _instrument_test, "//zig/tests/simple-binary:binary", {}),
+        ("optimize", _optimize_test, "//zig/tests/simple-binary:binary", {}),
+        ("thin_instrument", _thin_instrument_test, "//zig/tests/simple-binary:binary", {}),
+        ("thin_optimize", _thin_optimize_test, "//zig/tests/simple-binary:binary", {}),
     ] if bazel_features.cc.cc_common_is_in_rules_cc else []):
         test_name = name + "_" + suffix
         test_rule(name = test_name + "_actual", size = "small", target_under_test = target, tags = ["manual"], **attrs)

@@ -1,8 +1,28 @@
 """Private extensions to cc_common for compiling LLVM IR."""
 
+load("@build_bazel_rules_android//:fdo.bzl", "get_fdo_variables_and_inputs")
 load("@rules_cc//cc:action_names.bzl", "ACTION_NAMES")
 load("@rules_cc//cc:find_cc_toolchain.bzl", "CC_TOOLCHAIN_TYPE")
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
+
+def _fdo_variables_and_inputs(cc_toolchain, feature_configuration):
+    # create_compile_variables omits FDO. Use rules_cc's resolved profile so
+    # the flag and action input refer to the same (possibly indexed) file.
+    if not any([
+        cc_common.is_enabled(feature_configuration = feature_configuration, feature_name = feature)
+        for feature in ("fdo_instrument", "fdo_optimize")
+    ]):
+        return {}, depset()
+    if get_fdo_variables_and_inputs == None:
+        fail("Zig FDO requires Bazel 9 or newer.")
+    if cc_toolchain._is_tool_configuration:
+        return {}, depset()
+    return get_fdo_variables_and_inputs(
+        cc_toolchain = cc_toolchain,
+        fdo_context = cc_toolchain._fdo_context,
+        feature_configuration = feature_configuration,
+        cpp_configuration = cc_toolchain._cpp_configuration,
+    )
 
 def _llvm_ir_compile(
         *,
@@ -56,6 +76,9 @@ def _llvm_ir_compile(
     )
     minimized = actions.declare_file(name + ".indexing.o") if use_minimized_bitcode else None
 
+    extensions, fdo_inputs = _fdo_variables_and_inputs(cc_toolchain, feature_configuration)
+    if minimized:
+        extensions["lto_indexing_bitcode_file"] = minimized.path
     variables = cc_common.create_compile_variables(
         cc_toolchain = cc_toolchain,
         feature_configuration = feature_configuration,
@@ -63,7 +86,7 @@ def _llvm_ir_compile(
         output_file = full.path,
         use_pic = use_pic,
         user_compile_flags = user_compile_flags + ["-x", "ir"],
-        variables_extension = {"lto_indexing_bitcode_file": minimized.path} if minimized else {},
+        variables_extension = extensions,
     )
     action = ACTION_NAMES.c_compile
     command_line = cc_common.get_memory_inefficient_command_line(
@@ -83,7 +106,7 @@ def _llvm_ir_compile(
             action_name = action,
         ),
         arguments = [args],
-        inputs = [src],
+        inputs = depset([src], transitive = [fdo_inputs]),
         tools = cc_toolchain.all_files,
         outputs = [full, minimized] if minimized else [full],
         env = cc_common.get_environment_variables(

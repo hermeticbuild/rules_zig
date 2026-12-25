@@ -2,7 +2,7 @@ load("@bazel_features//:features.bzl", "bazel_features")
 load("@rules_cc//cc:defs.bzl", "cc_library", "cc_test")
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("@rules_zig//zig:defs.bzl", "zig_binary", "zig_configure", "zig_configure_binary", "zig_configure_test", "zig_shared_library", "zig_static_library", "zig_test")
-load(":exec_test.bzl", "exec_test", "lto_test")
+load(":exec_test.bzl", "exec_test", "instrumented_binary", "lto_test")
 
 cc_library(
     name = "add",
@@ -152,6 +152,7 @@ zig_binary(
     )
     for kind in [
         "binary",
+        "fdo",
         "safety",
     ]
     for mode in ([
@@ -294,3 +295,34 @@ cc_test(
         "distributed",
     ]
 ]
+
+zig_binary(
+    name = "fdo",
+    main = "fdo.zig",
+    tags = ["manual"],
+)
+
+instrumented_binary(
+    name = "fdo_instrumented",
+    actual = "fdo_release_fast",
+    tags = ["manual"],
+)
+
+sh_test(
+    name = "fdo_test",
+    size = "small",
+    srcs = ["fdo.sh"],
+    args = [
+        "$(rootpath fdo_instrumented)",
+        "$(rootpath @llvm//tools:llvm-profdata)",
+    ],
+    data = [
+        "fdo_instrumented",
+        "@llvm//tools:llvm-profdata",
+    ],
+    target_compatible_with = select({
+        "@platforms//os:linux": ["@platforms//cpu:x86_64"],
+        "@platforms//os:macos": [],
+        "//conditions:default": ["@platforms//:incompatible"],
+    }) if bazel_features.cc.cc_common_is_in_rules_cc else ["@platforms//:incompatible"],
+)
