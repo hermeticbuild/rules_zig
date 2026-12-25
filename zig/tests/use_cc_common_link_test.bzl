@@ -7,6 +7,7 @@ load(
     ":util.bzl",
     "assert_find_action",
     "assert_find_actions_in_exact_order",
+    "assert_find_unique_surrounded_arguments",
     "assert_flag_set",
     "assert_flag_unset",
     "canonical_label",
@@ -176,6 +177,28 @@ _native_link_flags_cc_test = _define_native_link_flags_test(
     rewrite_pthread = False,
 )
 
+def _define_gnu_libc_link_test(*, fully_static, config_settings):
+    def _test_impl(ctx):
+        env = analysistest.begin(ctx)
+        link = assert_find_action(env, "CppLink")
+        if link:
+            libs = assert_find_unique_surrounded_arguments(env, "-Wl,--push-state,--as-needed", "-Wl,--pop-state", link.argv)
+            expected = ["-lm", "-lpthread", "-lc", "-ldl", "-lrt", "-lutil"]
+            if fully_static:
+                expected = ["-Wl,--start-group"] + expected + ["-Wl,--end-group"]
+            asserts.equals(env, expected, libs)
+        return analysistest.end(env)
+
+    return analysistest.make(
+        _test_impl,
+        config_settings = _LINUX_AMD64 | {_SETTINGS_USE_CC_COMMON_LINK: True} | config_settings,
+    )
+
+_gnu_libc_dynamic_test = _define_gnu_libc_link_test(fully_static = False, config_settings = {})
+_gnu_libc_static_test = _define_gnu_libc_link_test(fully_static = True, config_settings = {"//command_line_option:features": ["fully_static_link"]})
+_gnu_libc_static_linkopt_test = _define_gnu_libc_link_test(fully_static = True, config_settings = {"//command_line_option:linkopt": ["-static"]})
+_gnu_libc_inherited_static_test = _define_gnu_libc_link_test(fully_static = True, config_settings = {})
+
 def use_cc_common_link_test_suite(name):
     unittest.suite(
         name,
@@ -204,4 +227,8 @@ def use_cc_common_link_test_suite(name):
         partial.make(_native_link_flags_gnu_zig_test, target_under_test = "//zig/tests/simple-binary:binary_native_link_flags", size = "small", target_compatible_with = _LINUX_AMD64_COMPATIBILITY),
         partial.make(_native_link_flags_musl_zig_test, target_under_test = "//zig/tests/simple-binary:binary_native_link_flags", size = "small", target_compatible_with = _LINUX_AMD64_COMPATIBILITY),
         partial.make(_native_link_flags_cc_test, target_under_test = "//zig/tests/simple-binary:binary_native_link_flags", size = "small", target_compatible_with = _LINUX_AMD64_COMPATIBILITY),
+        partial.make(_gnu_libc_dynamic_test, target_under_test = "//zig/tests/simple-binary:binary", size = "small", target_compatible_with = _LINUX_AMD64_COMPATIBILITY),
+        partial.make(_gnu_libc_static_test, target_under_test = "//zig/tests/simple-binary:binary", size = "small", target_compatible_with = _LINUX_AMD64_COMPATIBILITY),
+        partial.make(_gnu_libc_static_linkopt_test, target_under_test = "//zig/tests/simple-binary:binary", size = "small", target_compatible_with = _LINUX_AMD64_COMPATIBILITY),
+        partial.make(_gnu_libc_inherited_static_test, target_under_test = "//zig/tests/simple-binary:binary_static_link_flag", size = "small", target_compatible_with = _LINUX_AMD64_COMPATIBILITY),
     )
