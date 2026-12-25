@@ -2,7 +2,7 @@
 
 load("@bazel_skylib//lib:paths.bzl", "paths")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
-load("//zig/private:settings.bzl", "MODE_VALUES", "THREADED_VALUES")
+load("//zig/private:settings.bzl", "CC_CODEGEN_EXEC_GROUPS", "MODE_VALUES", "THREADED_VALUES")
 
 DOC = """\
 Transitions a target and its dependencies to a different configuration.
@@ -117,6 +117,8 @@ def _zig_transition_impl(settings, attr):
         result["//zig/settings:use_cc_toolchain_codegen"] = attr.use_cc_toolchain_codegen == 1
     if attr.host_use_cc_toolchain_codegen != -1:
         result["//zig/settings:host_use_cc_toolchain_codegen"] = attr.host_use_cc_toolchain_codegen == 1
+    if attr.cc_codegen_exec_group:
+        result["//zig/settings:cc_codegen_exec_group"] = attr.cc_codegen_exec_group
     if attr.use_zig_new_linker != -1:
         result["//zig/settings:use_zig_new_linker"] = attr.use_zig_new_linker == 1
     if attr.host_use_zig_new_linker != -1:
@@ -149,6 +151,7 @@ _zig_transition = transition(
         "//zig/settings:host_use_cc_common_link",
         "//zig/settings:use_cc_toolchain_codegen",
         "//zig/settings:host_use_cc_toolchain_codegen",
+        "//zig/settings:cc_codegen_exec_group",
         "//zig/settings:use_zig_new_linker",
         "//zig/settings:host_use_zig_new_linker",
         "//zig/settings:mode",
@@ -168,6 +171,7 @@ _zig_transition = transition(
         "//zig/settings:host_use_cc_common_link",
         "//zig/settings:use_cc_toolchain_codegen",
         "//zig/settings:host_use_cc_toolchain_codegen",
+        "//zig/settings:cc_codegen_exec_group",
         "//zig/settings:use_zig_new_linker",
         "//zig/settings:host_use_zig_new_linker",
         "//zig/settings:mode",
@@ -236,6 +240,10 @@ def _make_attrs(*, executable):
             doc = "Use the resolved Clang C/C++ toolchain for Zig machine-code generation and linking in the host configuration. -1 preserves the current setting, 0 disables it, and 1 enables it.",
             values = [-1, 0, 1],
             default = -1,
+        ),
+        "cc_codegen_exec_group": attr.string(
+            doc = "Execution group for target Clang code generation. `zig_cpp_compile` (default) requires the Zig SDK alongside Clang. `cpp_compile` requires only the C/C++ toolchain. Omit to preserve the current setting.",
+            values = CC_CODEGEN_EXEC_GROUPS,
         ),
         "use_zig_new_linker": attr.int(
             doc = "Use Zig's new linker for executables. -1 preserves the current setting, 0 disables it, and 1 enables it.",

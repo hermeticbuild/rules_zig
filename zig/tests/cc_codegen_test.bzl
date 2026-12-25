@@ -103,6 +103,9 @@ def _split_exec_test_impl(ctx):
     asserts.equals(env, 2, len(compiles))
     for action in compiles:
         asserts.true(env, "llvm-toolchain-minimal-linux-arm64/" in action.argv[0], action.argv[0])
+    link = assert_find_action(env, "CppLink")
+    if link:
+        asserts.true(env, "llvm-toolchain-minimal-linux-amd64/" in link.argv[0], link.argv[0])
     return analysistest.end(env)
 
 _split_exec_test = analysistest.make(_split_exec_test_impl, config_settings = _SETTINGS | {
@@ -165,10 +168,16 @@ _disabled_test = analysistest.make(_disabled_test_impl, config_settings = _SETTI
 
 def _host_test_impl(ctx):
     env = analysistest.begin(ctx)
-    asserts.equals(env, ctx.attr.expected, analysistest.target_under_test(env)[ZigSettingsInfo].use_cc_toolchain_codegen)
+    settings = analysistest.target_under_test(env)[ZigSettingsInfo]
+    asserts.equals(env, ctx.attr.expected, settings.use_cc_toolchain_codegen)
+    asserts.equals(env, "zig_cpp_compile", settings.cc_codegen_exec_group)
     return analysistest.end(env)
 
-_host_enabled_test = analysistest.make(_host_test_impl, attrs = {"expected": attr.bool()}, config_settings = {_SETTING: False, _HOST_SETTING: True})
+_host_enabled_test = analysistest.make(_host_test_impl, attrs = {"expected": attr.bool()}, config_settings = {
+    _SETTING: False,
+    _HOST_SETTING: True,
+    canonical_label("@//zig/settings:cc_codegen_exec_group"): "cpp_compile",
+})
 _host_disabled_test = analysistest.make(_host_test_impl, attrs = {"expected": attr.bool()}, config_settings = {_SETTING: True, _HOST_SETTING: False})
 
 def _unsupported_test_impl(ctx):
@@ -239,14 +248,15 @@ def cc_codegen_test_suite(name):
         ("assembly", _assembly_test, "//zig/tests/emit-attr:binary_emit_asm", {"message": "does not support linker_script or auxiliary assembly output"}),
     ] + ([
         ("split_exec", _split_exec_test, "//zig/tests/simple-binary:binary_split_exec", {}),
+        ("cpp_compile_exec", _split_exec_test, "//zig/tests/simple-binary:binary_cpp_compile_exec", {}),
         ("distributed_lto", _distributed_lto_test, "//zig/tests/simple-binary:binary", {}),
     ] if bazel_features.cc.cc_common_is_in_rules_cc else []):
         test_name = name + "_" + suffix
         test_rule(name = test_name + "_actual", size = "small", target_under_test = target, tags = ["manual"], **attrs)
         toolchains = ["@llvm//toolchain:linux_x86_64_to_linux_x86_64"]
-        if suffix in ("split_exec", "disabled"):
+        if test_rule in (_split_exec_test, _disabled_test):
             toolchains.append("@llvm//toolchain:linux_aarch64_to_linux_aarch64")
-        if suffix == "split_exec":
+        if test_rule == _split_exec_test:
             toolchains.append("@llvm//toolchain:linux_aarch64_to_linux_x86_64")
         if suffix == "incremental_aarch64":
             toolchains.append("@llvm//toolchain:linux_x86_64_to_linux_aarch64")
@@ -254,6 +264,10 @@ def cc_codegen_test_suite(name):
             name = test_name,
             size = "small",
             actual = test_name + "_actual",
+            cc_codegen_exec_group = {
+                "split_exec": "zig_cpp_compile",
+                "cpp_compile_exec": "cpp_compile",
+            }.get(suffix),
             extra_toolchains = toolchains,
             target_compatible_with = [
                 "@platforms//os:linux",
