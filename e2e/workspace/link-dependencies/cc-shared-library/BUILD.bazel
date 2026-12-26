@@ -1,0 +1,56 @@
+load("@bazel_skylib//rules:build_test.bzl", "build_test")
+load("@bazel_skylib//rules:diff_test.bzl", "diff_test")
+load("@rules_cc//cc:defs.bzl", "cc_library", "cc_shared_library")
+load("@rules_zig//zig:defs.bzl", "zig_binary")
+
+cc_library(
+    name = "add",
+    srcs = ["add.c"],
+)
+
+cc_shared_library(
+    name = "add_shared",
+    deps = [":add"],
+)
+
+# A cc_shared_library has no CcInfo; wrap its output in a cc_library.
+cc_library(
+    name = "add_import",
+    srcs = [":add_shared"],
+)
+
+zig_binary(
+    name = "binary",
+    main = "main.zig",
+    target_compatible_with = ["@platforms//os:linux"],
+    deps = [":add_import"],
+)
+
+genrule(
+    name = "output",
+    outs = ["output.actual"],
+    cmd = "$(execpath :binary) > $(OUTS)",
+    tools = [":binary"],
+)
+
+diff_test(
+    name = "output_test",
+    size = "small",
+    file1 = ":output.expected",
+    file2 = ":output.actual",
+)
+
+# Test that `add` is imported from the shared library, not linked statically.
+genrule(
+    name = "dynamic-symbol",
+    srcs = [":binary"],
+    outs = ["dynamic-symbol.txt"],
+    cmd = "$(NM) -D --undefined-only $(SRCS) | grep -w add > $(OUTS)",
+    toolchains = ["@bazel_tools//tools/cpp:current_cc_toolchain"],
+)
+
+build_test(
+    name = "build",
+    size = "small",
+    targets = [":dynamic-symbol"],
+)
