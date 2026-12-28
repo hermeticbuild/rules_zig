@@ -4,6 +4,8 @@ exports_files(
     [
         "symbol_a.c",
         "symbol_b.c",
+        "symbol_c.c",
+        "symbol_c.h",
     ],
     visibility = ["//zig/tests:__pkg__"],
 )
@@ -29,5 +31,15 @@ zig_binary(
         "symbol_b.c",
     ],
     main = "main.zig",
+    visibility = ["//zig/tests:__pkg__"],
+)
+
+zig_binary(
+    name = "with-header",
+    csrcs = [
+        "symbol_c.c",
+        "symbol_c.h",
+    ],
+    main = "header.zig",
     visibility = ["//zig/tests:__pkg__"],
 )

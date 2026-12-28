@@ -331,6 +331,15 @@ def _c_sources_binary_test_impl(ctx):
             "ZigBuildExe argv should contain C source file " + csrc.path,
         )
 
+    inputs = sets.make(build.inputs.to_list())
+    for hdr in ctx.files.hdrs:
+        asserts.true(env, sets.contains(inputs, hdr), "ZigBuildExe should have the header as an input " + hdr.path)
+        asserts.false(
+            env,
+            sets.contains(sets.make(build.argv), hdr.path),
+            "ZigBuildExe argv should not contain the header " + hdr.path,
+        )
+
     if copts:
         build_copts = assert_find_unique_surrounded_arguments(env, "-cflags", "--", build.argv)
         asserts.equals(env, copts, build_copts, "C compiler flags did not match expectations.")
@@ -347,6 +356,10 @@ _c_sources_binary_test = analysistest.make(
             mandatory = True,
         ),
         "copts": attr.string_list(
+            mandatory = False,
+        ),
+        "hdrs": attr.label_list(
+            allow_files = True,
             mandatory = False,
         ),
     },
@@ -373,7 +386,15 @@ def _test_c_sources_binary(name):
         copts = [],
         size = "small",
     )
-    return [":" + name + "_with_copts", ":" + name + "_without_copts"]
+    _c_sources_binary_test(
+        name = name + "_with_header",
+        target_under_test = "//zig/tests/c-sources-binary:with-header",
+        csrcs = ["//zig/tests/c-sources-binary:symbol_c.c"],
+        hdrs = ["//zig/tests/c-sources-binary:symbol_c.h"],
+        copts = [],
+        size = "small",
+    )
+    return [":" + name + "_with_copts", ":" + name + "_without_copts", ":" + name + "_with_header"]
 
 def _compiler_runtime_test_impl(ctx):
     env = analysistest.begin(ctx)
