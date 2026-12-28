@@ -119,6 +119,29 @@ _external_translate_c_copts_test = analysistest.make(
     },
 )
 
+def _include_directories_test(*, standalone):
+    def _test_impl(ctx):
+        env = analysistest.begin(ctx)
+        argv = assert_find_action(env, "ZigTranslateC").argv
+        directories = [argv[i + 1].rstrip("/") for i, arg in enumerate(argv) if arg == "-isystem"]
+        asserts.equals(
+            env,
+            ["/Applications", "/usr/include"],
+            [path for path in directories if path.startswith("/")],
+        )
+        return analysistest.end(env)
+
+    return analysistest.make(
+        _test_impl,
+        config_settings = {
+            _EXTRA_TOOLCHAINS: "//zig/tests/translate-c-action:fake_cc_toolchain,//zig/tests/translate-c-action:fake_translate_c_toolchain",
+            _SETTINGS_TRANSLATE_C: standalone,
+        },
+    )
+
+_builtin_include_directories_test = _include_directories_test(standalone = False)
+_external_include_directories_test = _include_directories_test(standalone = True)
+
 def translate_c_action_test_suite(name):
     unittest.suite(
         name,
@@ -145,6 +168,16 @@ def translate_c_action_test_suite(name):
         partial.make(
             _external_translate_c_copts_test,
             target_under_test = "//zig/tests/translate-c-action:c_module_copts",
+            size = "small",
+        ),
+        partial.make(
+            _builtin_include_directories_test,
+            target_under_test = "//zig/tests/translate-c-action:c_module",
+            size = "small",
+        ),
+        partial.make(
+            _external_include_directories_test,
+            target_under_test = "//zig/tests/translate-c-action:c_module",
             size = "small",
         ),
     )
