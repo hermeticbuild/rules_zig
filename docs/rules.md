@@ -135,6 +135,8 @@ can be set on the command-line on demand,
 e.g. using `--@rules_zig//zig/settings:mode=release_safe`.
 By default, target build mode is `auto`: Bazel `dbg` and `fastbuild`
 compilation modes map to Zig `Debug`, and Bazel `opt` maps to Zig `ReleaseFast`.
+Set `--@rules_zig//zig/settings:auto_mode` to make `auto` select one mode,
+e.g. `release_safe`, regardless of the compilation mode.
 
 However, you may wish to always build a given target
 in a particular configuration,
@@ -217,6 +219,8 @@ can be set on the command-line on demand,
 e.g. using `--@rules_zig//zig/settings:mode=release_safe`.
 By default, target build mode is `auto`: Bazel `dbg` and `fastbuild`
 compilation modes map to Zig `Debug`, and Bazel `opt` maps to Zig `ReleaseFast`.
+Set `--@rules_zig//zig/settings:auto_mode` to make `auto` select one mode,
+e.g. `release_safe`, regardless of the compilation mode.
 
 However, you may wish to always build a given target
 in a particular configuration,
@@ -298,6 +302,8 @@ can be set on the command-line on demand,
 e.g. using `--@rules_zig//zig/settings:mode=release_safe`.
 By default, target build mode is `auto`: Bazel `dbg` and `fastbuild`
 compilation modes map to Zig `Debug`, and Bazel `opt` maps to Zig `ReleaseFast`.
+Set `--@rules_zig//zig/settings:auto_mode` to make `auto` select one mode,
+e.g. `release_safe`, regardless of the compilation mode.
 
 However, you may wish to always build a given target
 in a particular configuration,

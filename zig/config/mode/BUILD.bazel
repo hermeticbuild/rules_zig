@@ -8,8 +8,17 @@ config_setting(
 )
 
 config_setting(
+    name = "_debug_auto",
+    flag_values = {
+        "//zig/settings:auto_mode": "debug",
+        "//zig/settings:mode": "auto",
+    },
+)
+
+config_setting(
     name = "_debug_auto_dbg",
     flag_values = {
+        "//zig/settings:auto_mode": "compilation_mode",
         "//zig/settings:mode": "auto",
     },
     values = {
@@ -20,6 +29,7 @@ config_setting(
 config_setting(
     name = "_debug_auto_fastbuild",
     flag_values = {
+        "//zig/settings:auto_mode": "compilation_mode",
         "//zig/settings:mode": "auto",
     },
     values = {
@@ -31,6 +41,7 @@ selects.config_setting_group(
     name = "debug",
     match_any = [
         ":_debug_explicit",
+        ":_debug_auto",
         ":_debug_auto_dbg",
         ":_debug_auto_fastbuild",
     ],
@@ -44,9 +55,20 @@ config_setting(
     },
 )
 
+config_setting(
+    name = "_release_safe_auto",
+    flag_values = {
+        "//zig/settings:auto_mode": "release_safe",
+        "//zig/settings:mode": "auto",
+    },
+)
+
 selects.config_setting_group(
     name = "release_safe",
-    match_any = [":_release_safe_explicit"],
+    match_any = [
+        ":_release_safe_explicit",
+        ":_release_safe_auto",
+    ],
     visibility = ["//visibility:public"],
 )
 
@@ -57,9 +79,20 @@ config_setting(
     },
 )
 
+config_setting(
+    name = "_release_small_auto",
+    flag_values = {
+        "//zig/settings:auto_mode": "release_small",
+        "//zig/settings:mode": "auto",
+    },
+)
+
 selects.config_setting_group(
     name = "release_small",
-    match_any = [":_release_small_explicit"],
+    match_any = [
+        ":_release_small_explicit",
+        ":_release_small_auto",
+    ],
     visibility = ["//visibility:public"],
 )
 
@@ -71,8 +104,17 @@ config_setting(
 )
 
 config_setting(
+    name = "_release_fast_auto",
+    flag_values = {
+        "//zig/settings:auto_mode": "release_fast",
+        "//zig/settings:mode": "auto",
+    },
+)
+
+config_setting(
     name = "_release_fast_auto_opt",
     flag_values = {
+        "//zig/settings:auto_mode": "compilation_mode",
         "//zig/settings:mode": "auto",
     },
     values = {
@@ -84,6 +126,7 @@ selects.config_setting_group(
     name = "release_fast",
     match_any = [
         ":_release_fast_explicit",
+        ":_release_fast_auto",
         ":_release_fast_auto_opt",
     ],
     visibility = ["//visibility:public"],
