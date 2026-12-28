@@ -1,0 +1,14 @@
+load("@rules_zig//zig:defs.bzl", "zig_configure_test", "zig_test")
+
+zig_test(
+    name = "sdk_patch_test_manual",
+    main = "sdk-patch-test.zig",
+    tags = ["manual"],
+)
+
+zig_configure_test(
+    name = "sdk_patch_test",
+    size = "small",
+    actual = ":sdk_patch_test_manual",
+    zig_version = "0.16.0",
+)
