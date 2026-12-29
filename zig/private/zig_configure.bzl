@@ -258,12 +258,12 @@ def _make_attrs(*, executable):
             values = MODE_VALUES,
         ),
         "threaded": attr.string(
-            doc = "The threaded setting, corresponds to the `-fsingle-threaded` Zig compiler flag.",
+            doc = "The threaded setting, corresponds to the `-fsingle-threaded` Zig compiler flag. `auto` leaves the choice to Zig, which makes only WebAssembly single-threaded.",
             mandatory = False,
             values = THREADED_VALUES,
         ),
         "host_threaded": attr.string(
-            doc = "The threaded setting for the host configuration, corresponds to the `-fsingle-threaded` Zig compiler flag.",
+            doc = "The threaded setting for the host configuration, corresponds to the `-fsingle-threaded` Zig compiler flag. `auto` leaves the choice to Zig, which makes only WebAssembly single-threaded.",
             mandatory = False,
             values = THREADED_VALUES,
         ),

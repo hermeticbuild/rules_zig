@@ -1,16 +1,70 @@
+load("@bazel_skylib//lib:selects.bzl", "selects")
+
 config_setting(
-    name = "multi",
+    name = "_multi_explicit",
     flag_values = {
         "//zig/settings:threaded": "multi",
     },
-    visibility = ["//visibility:public"],
 )
 
 config_setting(
-    name = "single",
+    name = "_single_explicit",
     flag_values = {
         "//zig/settings:threaded": "single",
     },
+)
+
+config_setting(
+    name = "_auto",
+    flag_values = {
+        "//zig/settings:threaded": "auto",
+    },
+)
+
+# Zig makes these targets single-threaded by default.
+config_setting(
+    name = "_auto_wasm32",
+    constraint_values = ["@platforms//cpu:wasm32"],
+    flag_values = {
+        "//zig/settings:threaded": "auto",
+    },
+)
+
+config_setting(
+    name = "_auto_wasm64",
+    constraint_values = ["@platforms//cpu:wasm64"],
+    flag_values = {
+        "//zig/settings:threaded": "auto",
+    },
+)
+
+selects.config_setting_group(
+    name = "_multi_or_auto",
+    match_any = [
+        ":_multi_explicit",
+        ":_auto",
+    ],
+)
+
+# With `auto` on WebAssembly this must not match, or a `select` on `multi` and
+# `single` would be ambiguous.
+alias(
+    name = "multi",
+    actual = select({
+        ":_auto_wasm32": ":_multi_explicit",
+        ":_auto_wasm64": ":_multi_explicit",
+        "//conditions:default": ":_multi_or_auto",
+    }),
+    visibility = ["//visibility:public"],
+)
+
+selects.config_setting_group(
+    name = "single",
+    match_any = [
+        ":_single_explicit",
+        ":_auto_wasm32",
+        ":_auto_wasm64",
+    ],
     visibility = ["//visibility:public"],
 )
 
