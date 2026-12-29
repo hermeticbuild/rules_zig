@@ -1,6 +1,7 @@
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("//zig:defs.bzl", "zig_c_library")
 load("//zig/translate-c:toolchain.bzl", "translate_c_toolchain")
+load(":fake_cc_toolchain.bzl", "fake_cc_toolchain")
 load(":fake_translate_c.bzl", "fake_translate_c")
 
 cc_library(
@@ -47,4 +48,14 @@ toolchain(
     target_settings = ["//zig/config/use_standalone_translate_c:enabled"],
     toolchain = ":fake_translate_c_toolchain_impl",
     toolchain_type = "//zig/translate-c:toolchain_type",
+)
+
+fake_cc_toolchain(
+    name = "fake_cc_toolchain",
+    include_directories = [
+        "/Applications/",
+        "/Users/someone/Applications/",
+        "/Users/someone/Library/Developer/",
+        "/usr/include",
+    ],
 )

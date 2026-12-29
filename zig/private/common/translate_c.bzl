@@ -94,6 +94,23 @@ def _include_path_for_file(file):
 def _is_local_config_apple_cc(cc_toolchain):
     return cc_toolchain and "local_config_apple_cc" in cc_toolchain.compiler_executable
 
+def _is_user_xcode_location(directory):
+    directory = directory.rstrip("/")
+    return directory.startswith("/Users/") and (
+        directory.endswith("/Applications") or
+        directory.endswith("/Library/Developer")
+    )
+
+def _built_in_include_directories(cc_toolchain):
+    # The Apple toolchains list the directories that Xcode can be installed in,
+    # among them `/Users/$USER/Applications/` and `/Users/$USER/Library/Developer/`.
+    # These hold no headers themselves and put the name of the user into the action.
+    return [
+        directory
+        for directory in cc_toolchain.built_in_include_directories
+        if not _is_user_xcode_location(directory)
+    ]
+
 def _builtin_translate_c(*, ctx, zigtoolchaininfo, global_args, compilation_context, copts, copts_inputs, output_prefix):
     inputs = list(copts_inputs)
     transitive_inputs = [compilation_context.headers]
@@ -127,7 +144,7 @@ def _builtin_translate_c(*, ctx, zigtoolchaininfo, global_args, compilation_cont
     cc_toolchain, _ = find_cc_toolchain(ctx, mandatory = False)
     if cc_toolchain:
         transitive_inputs.append(cc_toolchain.all_files)
-        args.add_all(cc_toolchain.built_in_include_directories, before_each = "-isystem")
+        args.add_all(_built_in_include_directories(cc_toolchain), before_each = "-isystem")
 
     args.add_all(copts)
 
@@ -236,7 +253,7 @@ def _external_translate_c(*, ctx, zigtoolchaininfo, translatectoolchaininfo, com
 
         transitive_inputs.append(cc_toolchain.all_files)
         args.add_all(_sanitize_commandline(command_line))
-        args.add_all(cc_toolchain.built_in_include_directories, before_each = "-isystem")
+        args.add_all(_built_in_include_directories(cc_toolchain), before_each = "-isystem")
 
         # If the toolchain specifies a sysroot, add the sysroot's /usr/include as an
         # include path since that's where the toolchain's builtin headers are expected to be.
