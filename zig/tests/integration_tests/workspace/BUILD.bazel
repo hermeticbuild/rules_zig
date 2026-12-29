@@ -15,6 +15,12 @@ zig_binary(
     main = "main.zig",
 )
 
+zig_binary(
+    name = "binary_with_csrcs",
+    csrcs = ["answer.c"],
+    main = "main.zig",
+)
+
 zig_test(
     name = "test-succeeds",
     main = "test-succeeds.zig",

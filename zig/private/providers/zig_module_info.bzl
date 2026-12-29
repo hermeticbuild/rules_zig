@@ -85,7 +85,9 @@ def zig_module_info(*, name, canonical_name, main, srcs = [], extra_srcs = [], d
 
     return module
 
-def _render_per_module_args(module):
+PROC_SELF_CWD = "/proc/self/cwd"
+
+def _render_module_args(module, main):
     args = []
     for mapping in module.dependency_mappings:
         args.extend(["--dep", "{}={}".format(mapping.name, mapping.canonical_name)])
@@ -93,23 +95,31 @@ def _render_per_module_args(module):
     args.extend(zig_cdeps_copts(module.compilation_context))
     args.extend(module.zigopts)
 
-    args.append("-M{name}={src}".format(name = module.canonical_name, src = module.main.path))
+    args.append("-M{name}={src}".format(name = module.canonical_name, src = main))
 
     return args
 
-def zig_module_specifications(*, root_module, args, c_module = None):
+def _render_per_module_args(module):
+    return _render_module_args(module, module.main.path)
+
+def _render_per_module_args_proc_self_cwd(module):
+    return _render_module_args(module, PROC_SELF_CWD + "/" + module.main.path)
+
+def zig_module_specifications(*, root_module, args, c_module = None, proc_self_cwd = False):
     """Collect inputs and flags to build Zig modules.
 
     Args:
         root_module: ZigModuleInfo; The root module for which to render args.
         args: Args; mutable, Append the needed Zig compiler flags to this object.
         c_module: ZigModuleInfo or None; If not None, the global C translation module to depend on.
+        proc_self_cwd: bool; Whether to name the main source files by their path below PROC_SELF_CWD.
     """
+    map_each = _render_per_module_args_proc_self_cwd if proc_self_cwd else _render_per_module_args
 
     # The first module is the main module.
-    args.add_all([root_module.module_context], map_each = _render_per_module_args)
-    args.add_all(root_module.transitive_module_contexts, map_each = _render_per_module_args)
+    args.add_all([root_module.module_context], map_each = map_each)
+    args.add_all(root_module.transitive_module_contexts, map_each = map_each)
 
     if c_module:
-        args.add_all([c_module.module_context], map_each = _render_per_module_args)
-        args.add_all(c_module.transitive_module_contexts, map_each = _render_per_module_args)
+        args.add_all([c_module.module_context], map_each = map_each)
+        args.add_all(c_module.transitive_module_contexts, map_each = map_each)

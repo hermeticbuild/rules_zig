@@ -1,3 +1,4 @@
+const builtin = @import("builtin");
 const std = @import("std");
 const integration_testing = @import("integration_testing");
 const BitContext = integration_testing.BitContext;
@@ -155,7 +156,7 @@ test "can compile to target platform aarch64-linux" {
     try std.testing.expectEqual(std.elf.EM.AARCH64, elf_header.machine);
 }
 
-fn testBinaryShouldNotContainOutputBase(mode: []const u8) !void {
+fn testBinaryShouldNotContainOutputBase(target: []const u8, mode: []const u8) !void {
     const ctx = try BitContext.init();
     defer ctx.deinit();
 
@@ -174,13 +175,16 @@ fn testBinaryShouldNotContainOutputBase(mode: []const u8) !void {
     defer std.testing.allocator.free(mode_flag);
 
     const result = try ctx.exec_bazel(.{
-        .argv = &[_][]const u8{ "build", "//:binary", mode_flag },
+        .argv = &[_][]const u8{ "build", target, mode_flag, "--strip=never" },
     });
     defer result.deinit();
 
     try std.testing.expect(result.success);
 
-    const file_content = try ctx.readWorkspaceFileAlloc("bazel-bin/binary", 64_000_000);
+    const binary = try std.fmt.allocPrint(std.testing.allocator, "bazel-bin/{s}", .{target["//:".len..]});
+    defer std.testing.allocator.free(binary);
+
+    const file_content = try ctx.readWorkspaceFileAlloc(binary, 64_000_000);
     defer std.testing.allocator.free(file_content);
 
     if (std.mem.indexOf(u8, file_content, output_base)) |start| {
@@ -192,37 +196,47 @@ fn testBinaryShouldNotContainOutputBase(mode: []const u8) !void {
 }
 
 test "zig_binary result should not contain the output base path in debug mode" {
-    if (true) {
-        // TODO[AH] Avoid output base path in debug mode.
+    if (builtin.os.tag != .linux) {
+        // TODO[AH] Avoid output base path in debug mode on other systems.
         //   See https://github.com/hermeticbuild/rules_zig/issues/79
         return error.SkipZigTest;
     }
 
-    try testBinaryShouldNotContainOutputBase("debug");
+    try testBinaryShouldNotContainOutputBase("//:binary", "debug");
+}
+
+test "zig_binary with C sources should not contain the output base path in debug mode" {
+    if (builtin.os.tag != .linux) {
+        // TODO[AH] Avoid output base path in debug mode on other systems.
+        //   See https://github.com/hermeticbuild/rules_zig/issues/79
+        return error.SkipZigTest;
+    }
+
+    try testBinaryShouldNotContainOutputBase("//:binary_with_csrcs", "debug");
 }
 
 test "zig_binary result should not contain the output base path in release_safe mode" {
-    if (true) {
-        // TODO[AH] Avoid output base path in release_safe mode.
+    if (builtin.os.tag != .linux) {
+        // TODO[AH] Avoid output base path in release_safe mode on other systems.
         //   See https://github.com/hermeticbuild/rules_zig/issues/79
         return error.SkipZigTest;
     }
 
-    try testBinaryShouldNotContainOutputBase("release_safe");
+    try testBinaryShouldNotContainOutputBase("//:binary", "release_safe");
 }
 
 test "zig_binary result should not contain the output base path in release_small mode" {
-    try testBinaryShouldNotContainOutputBase("release_small");
+    try testBinaryShouldNotContainOutputBase("//:binary", "release_small");
 }
 
 test "zig_binary result should not contain the output base path in release_fast mode" {
-    if (true) {
-        // TODO[AH] Avoid output base path in release_fast mode.
+    if (builtin.os.tag != .linux) {
+        // TODO[AH] Avoid output base path in release_fast mode on other systems.
         //   See https://github.com/hermeticbuild/rules_zig/issues/79
         return error.SkipZigTest;
     }
 
-    try testBinaryShouldNotContainOutputBase("release_fast");
+    try testBinaryShouldNotContainOutputBase("//:binary", "release_fast");
 }
 
 test "zig_target_toolchain attribute dynamic_linker configures the interpreter" {

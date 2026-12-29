@@ -9,14 +9,26 @@ load(
 
 _ExecPlatformInfo = provider(
     doc = "The platform of the execution configuration.",
-    fields = {"label": "Label of the platform."},
+    fields = {
+        "label": "Label of the platform.",
+        "proc_self_cwd": "bool, Whether the platform has /proc/self/cwd.",
+    },
 )
 
 def _zig_validation_exec_platform_impl(ctx):
-    return [_ExecPlatformInfo(label = ctx.fragments.platform.platform)]
+    return [_ExecPlatformInfo(
+        label = ctx.fragments.platform.platform,
+        proc_self_cwd = ctx.attr.proc_self_cwd,
+    )]
 
 zig_validation_exec_platform = rule(
     implementation = _zig_validation_exec_platform_impl,
+    attrs = {
+        "proc_self_cwd": attr.bool(
+            doc = "Whether the platform has /proc/self/cwd.",
+            mandatory = True,
+        ),
+    },
     fragments = ["platform"],
 )
 
@@ -184,6 +196,7 @@ def _zig_toolchain_impl(ctx):
         zig_version = zig_version,
         zig_cache = zig_cache,
         validation = validation,
+        proc_self_cwd = ctx.attr._validation_exec_platform[_ExecPlatformInfo].proc_self_cwd,
     )
 
     # Make the $(tool_BIN) variable available in places like genrules.

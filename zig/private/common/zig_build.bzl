@@ -39,6 +39,7 @@ load("//zig/private/common:zig_cache.bzl", "zig_cache_output")
 load("//zig/private/common:zig_lib_dir.bzl", "zig_lib_dir")
 load(
     "//zig/private/providers:zig_module_info.bzl",
+    "PROC_SELF_CWD",
     "ZigModuleInfo",
     "zig_module_info",
     "zig_module_specifications",
@@ -290,11 +291,26 @@ def _references_auto_c(root_module):
                 return True
     return False
 
-def _common_zig_args(*, zigtoolchaininfo, settings, zigtargetinfo, args):
+def _exec_root(*, zigtoolchaininfo, worker):
+    """Returns a path of the execution root that is the same in every action, or None.
+
+    Zig writes absolute paths to the debug info, and has no flag that maps them.
+    The path of the execution root names the sandbox or the output base.
+    """
+    if worker or not zigtoolchaininfo.proc_self_cwd or not semver.gte(zigtoolchaininfo.zig_version, "0.17.0"):
+        return None
+    return PROC_SELF_CWD
+
+def _common_zig_args(*, zigtoolchaininfo, settings, zigtargetinfo, args, exec_root = None):
     zig_lib_dir(
         zigtoolchaininfo = zigtoolchaininfo,
         args = args,
+        exec_root = exec_root,
     )
+    if exec_root:
+        # Zig writes a path below the build root as that root and the rest.
+        # It writes any other path relative to the real working directory.
+        args.add("--build-root", exec_root)
     zig_cache_output(
         zigtoolchaininfo = zigtoolchaininfo,
         args = args,
@@ -638,6 +654,11 @@ def zig_build_impl(ctx, *, kind):
             "zig_shared_library": ("build-lib", "shared_library", "ZigBuildSharedLib"),
         }[kind]
 
+    exec_root = _exec_root(
+        zigtoolchaininfo = zigtoolchaininfo,
+        worker = worker,
+    )
+
     args = ctx.actions.args()
     args.use_param_file("@%s")
 
@@ -646,6 +667,7 @@ def zig_build_impl(ctx, *, kind):
         settings = settings,
         zigtargetinfo = zigtargetinfo,
         args = args,
+        exec_root = exec_root,
     )
 
     if settings.use_zig_new_linker:
@@ -689,7 +711,7 @@ def zig_build_impl(ctx, *, kind):
             args.add("-fstrip")
 
     if kind == "zig_test" and ctx.attr.test_runner:
-        args.add("--test-runner", ctx.file.test_runner)
+        args.add("--test-runner", ctx.file.test_runner, format = exec_root + "/%s" if exec_root else "%s")
         direct_inputs.append(ctx.file.test_runner)
 
     copts = location_expansion(
@@ -789,6 +811,7 @@ def zig_build_impl(ctx, *, kind):
         root_module = root_module,
         args = args,
         c_module = c_module,
+        proc_self_cwd = exec_root != None,
     )
 
     transitive_inputs.append(root_module.transitive_inputs)
@@ -807,7 +830,10 @@ def zig_build_impl(ctx, *, kind):
         env = {
             "ZIG_GLOBAL_CACHE_DIR": zigtoolchaininfo.zig_cache,
             "ZIG_LOCAL_CACHE_DIR": zigtoolchaininfo.zig_cache,
-        },
+        } | (
+            # Clang takes the compilation directory of C sources from PWD.
+            {"PWD": exec_root} if exec_root else {}
+        ),
     ) | zig_exec_group_action_kwargs()
 
     linkopts = location_expansion(
@@ -906,6 +932,7 @@ def zig_build_impl(ctx, *, kind):
                 settings = settings,
                 zigtargetinfo = zigtargetinfo,
                 args = runtime_args,
+                exec_root = exec_root,
             )
 
             # -lc sets builtin.link_libc, affecting runtime/panic code and
@@ -931,7 +958,7 @@ def zig_build_impl(ctx, *, kind):
                 runtime_output = ctx.actions.declare_file(ctx.label.name + ".compiler_rt.raw.bc")
                 runtime_args.add_all(["-fllvm", "-fno-libllvm", "-fno-lld", "-fno-emit-bin"])
             runtime_args.add(runtime_output, format = "--verbose-llvm-bc=%s" if cc_codegen else "-femit-bin=%s")
-            runtime_args.add(ctx.file._compiler_rt_src)
+            runtime_args.add(ctx.file._compiler_rt_src, format = exec_root + "/%s" if exec_root else "%s")
             runtime_inputs = [ctx.file._compiler_rt_src, zigtoolchaininfo.validation]
             if zigtoolchaininfo.zig_lib.file:
                 runtime_inputs.append(zigtoolchaininfo.zig_lib.file)
