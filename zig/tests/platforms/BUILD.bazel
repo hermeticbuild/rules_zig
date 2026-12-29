@@ -49,6 +49,22 @@ platform(
 )
 
 platform(
+    name = "wasm32-wasi",
+    constraint_values = [
+        "@platforms//os:wasi",
+        "@platforms//cpu:wasm32",
+    ],
+)
+
+platform(
+    name = "wasm64-wasi",
+    constraint_values = [
+        "@platforms//os:wasi",
+        "@platforms//cpu:wasm64",
+    ],
+)
+
+platform(
     name = "x86_64-windows",
     constraint_values = [
         "@platforms//os:windows",

@@ -20,8 +20,9 @@ _string_value = rule(
 )
 
 _COMPILATION_MODE = "//command_line_option:compilation_mode"
+_PLATFORMS = "//command_line_option:platforms"
 
-def _define_config_settings_test(*, flag, value, expected_value = None, compilation_mode = None):
+def _define_config_settings_test(*, flag, value, expected_value = None, compilation_mode = None, platform = None):
     def _test_impl(ctx):
         env = analysistest.begin(ctx)
 
@@ -33,6 +34,8 @@ def _define_config_settings_test(*, flag, value, expected_value = None, compilat
     config_settings = {flag: value}
     if compilation_mode:
         config_settings[_COMPILATION_MODE] = compilation_mode
+    if platform:
+        config_settings[_PLATFORMS] = canonical_label("@//zig/tests/platforms:{}".format(platform))
 
     return analysistest.make(
         _test_impl,
@@ -50,6 +53,10 @@ _mode_release_safe_test = _define_config_settings_test(flag = _SETTINGS_MODE, va
 _mode_release_small_test = _define_config_settings_test(flag = _SETTINGS_MODE, value = "release_small")
 _mode_release_fast_test = _define_config_settings_test(flag = _SETTINGS_MODE, value = "release_fast")
 
+_threaded_auto_linux_test = _define_config_settings_test(flag = _SETTINGS_THREADED, value = "auto", expected_value = "multi", platform = "x86_64-linux")
+_threaded_auto_wasm32_test = _define_config_settings_test(flag = _SETTINGS_THREADED, value = "auto", expected_value = "single", platform = "wasm32-wasi")
+_threaded_auto_wasm64_test = _define_config_settings_test(flag = _SETTINGS_THREADED, value = "auto", expected_value = "single", platform = "wasm64-wasi")
+_threaded_multi_wasm32_test = _define_config_settings_test(flag = _SETTINGS_THREADED, value = "multi", platform = "wasm32-wasi")
 _threaded_single_test = _define_config_settings_test(flag = _SETTINGS_THREADED, value = "single")
 _threaded_multi_test = _define_config_settings_test(flag = _SETTINGS_THREADED, value = "multi")
 
@@ -88,6 +95,10 @@ def config_test_suite(name):
         partial.make(_mode_release_small_test, target_under_test = mode_name, size = "small"),
         partial.make(_mode_release_fast_test, target_under_test = mode_name, size = "small"),
         # threaded
+        partial.make(_threaded_auto_linux_test, target_under_test = threaded_name, size = "small"),
+        partial.make(_threaded_auto_wasm32_test, target_under_test = threaded_name, size = "small"),
+        partial.make(_threaded_auto_wasm64_test, target_under_test = threaded_name, size = "small"),
+        partial.make(_threaded_multi_wasm32_test, target_under_test = threaded_name, size = "small"),
         partial.make(_threaded_single_test, target_under_test = threaded_name, size = "small"),
         partial.make(_threaded_multi_test, target_under_test = threaded_name, size = "small"),
     )

@@ -30,11 +30,12 @@ COMPILATION_MODE_TO_MODE = {
 }
 
 THREADED_ARGS = {
+    "auto": [],
     "multi": ["-fno-single-threaded"],
     "single": ["-fsingle-threaded"],
 }
 
-THREADED_VALUES = ["multi", "single"]
+THREADED_VALUES = ["auto", "multi", "single"]
 
 STRIP_VALUES = ["always", "never", "sometimes"]
 

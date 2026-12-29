@@ -99,7 +99,7 @@ string_flag(
 
 string_flag(
     name = "threaded",
-    build_setting_default = "multi",
+    build_setting_default = "auto",
     values = THREADED_VALUES,
     visibility = ["//zig/config/threaded:__pkg__"],
 )

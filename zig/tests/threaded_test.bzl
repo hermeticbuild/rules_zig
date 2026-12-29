@@ -34,6 +34,19 @@ def _define_settings_threaded_test(threaded, flag_set, flag_not_set):
 _settings_threaded_single_test = _define_settings_threaded_test("single", "-fsingle-threaded", "-fno-single-threaded")
 _settings_threaded_multi_test = _define_settings_threaded_test("multi", "-fno-single-threaded", "-fsingle-threaded")
 
+def _settings_threaded_default_test_impl(ctx):
+    env = analysistest.begin(ctx)
+
+    settings = analysistest.target_under_test(env)[ZigSettingsInfo]
+    asserts.equals(env, "auto", settings.threaded)
+
+    assert_flag_unset(env, "-fsingle-threaded", settings.args)
+    assert_flag_unset(env, "-fno-single-threaded", settings.args)
+
+    return analysistest.end(env)
+
+_settings_threaded_default_test = analysistest.make(_settings_threaded_default_test_impl)
+
 def _define_exec_settings_threaded_test(target_threaded, host_threaded, flag_set, flag_not_set):
     def _test_impl(ctx):
         env = analysistest.begin(ctx)
@@ -88,6 +101,7 @@ def threaded_test_suite(name):
     unittest.suite(
         name,
         # Test Zig threaded setting on the settings target
+        partial.make(_settings_threaded_default_test, target_under_test = "//zig/settings", size = "small"),
         partial.make(_settings_threaded_single_test, target_under_test = "//zig/settings", size = "small"),
         partial.make(_settings_threaded_multi_test, target_under_test = "//zig/settings", size = "small"),
         # Test Zig exec threaded setting uses host_threaded instead of threaded
