@@ -12,6 +12,19 @@ zig_test(
     deps = [":root_module"],
 )
 
+zig_library(
+    name = "single_threaded_module",
+    main = "zigopts_test.zig",
+    zigopts = ["-fsingle-threaded"],
+)
+
+zig_test(
+    name = "zigopts_test",
+    size = "small",
+    zigopts = ["-fno-single-threaded"],
+    deps = [":single_threaded_module"],
+)
+
 zig_binary(
     name = "binary",
     tags = ["manual"],

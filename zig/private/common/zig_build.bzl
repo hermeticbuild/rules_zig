@@ -41,6 +41,7 @@ load(
     "//zig/private/providers:zig_module_info.bzl",
     "ZigModuleInfo",
     "zig_module_info",
+    "zig_module_info_with_zigopts",
     "zig_module_specifications",
 )
 load(
@@ -71,6 +72,7 @@ The main source file.
 
 If not set, deps must contain exactly one Zig module dependency which will be used as the root module.
 Note that in that case, 'srcs', 'extra_srcs' and 'csrcs' must also be empty as they are taken from the root module instead.
+The 'zigopts' are added after those of the root module.
 """,
         mandatory = False,
     ),
@@ -590,7 +592,7 @@ def zig_build_impl(ctx, *, kind):
     if root_module_is_only_dep:
         if ctx.attr.import_names:
             fail("import_names has no effect when a single dependency is used as the root module; set `main` to define a module.")
-        root_module = ctx.attr.deps[0][ZigModuleInfo]
+        root_module = zig_module_info_with_zigopts(ctx.attr.deps[0][ZigModuleInfo], zigopts)
     else:
         root_module = zig_module_info(
             name = ctx.attr.name,

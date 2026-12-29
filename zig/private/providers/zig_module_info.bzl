@@ -85,6 +85,33 @@ def zig_module_info(*, name, canonical_name, main, srcs = [], extra_srcs = [], d
 
     return module
 
+def zig_module_info_with_zigopts(module, zigopts):
+    """Add flags to a Zig module.
+
+    Args:
+      module: ZigModuleInfo; The module to extend.
+      zigopts: list of string, Additional flags. They follow the module's own flags, so that they win a conflict.
+
+    Returns:
+      `ZigModuleInfo`
+    """
+    context = module.module_context
+    return ZigModuleInfo(
+        name = module.name,
+        canonical_name = module.canonical_name,
+        module_context = struct(
+            name = context.name,
+            canonical_name = context.canonical_name,
+            main = context.main,
+            compilation_context = context.compilation_context,
+            zigopts = context.zigopts + tuple(zigopts),
+            dependency_mappings = context.dependency_mappings,
+        ),
+        cc_info = module.cc_info,
+        transitive_module_contexts = module.transitive_module_contexts,
+        transitive_inputs = module.transitive_inputs,
+    )
+
 def _render_per_module_args(module):
     args = []
     for mapping in module.dependency_mappings:
