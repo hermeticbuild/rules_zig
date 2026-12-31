@@ -50,6 +50,27 @@ def _test_simple_binary(name):
     )
     return [":" + name]
 
+def _windows_binary_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    build = assert_find_action(env, "ZigBuildExe")
+    asserts.equals(env, "0", build.env.get("SOURCE_DATE_EPOCH"), "a Windows binary should not depend on the time of the build.")
+    return analysistest.end(env)
+
+_windows_binary_test = analysistest.make(
+    _windows_binary_test_impl,
+    config_settings = {
+        "//command_line_option:platforms": canonical_label("@//zig/tests/platforms:x86_64-windows"),
+    },
+)
+
+def _test_windows_binary(name):
+    _windows_binary_test(
+        name = name,
+        target_under_test = "//zig/tests/simple-binary:binary",
+        size = "small",
+    )
+    return [":" + name]
+
 def _simple_static_library_test_impl(ctx):
     env = analysistest.begin(ctx)
     target = analysistest.target_under_test(env)
@@ -717,6 +738,7 @@ def rules_test_suite(name):
     """
     tests = []
     tests += _test_simple_binary(name = "simple_binary_test")
+    tests += _test_windows_binary(name = "windows_binary_test")
     tests += _test_simple_static_library(name = "simple_static_library_test")
     tests += _test_transitive_static_library(name = "transitive_static_library_test")
     tests += _test_simple_shared_library(name = "simple_shared_library_test")

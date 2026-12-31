@@ -810,6 +810,10 @@ def zig_build_impl(ctx, *, kind):
         },
     ) | zig_exec_group_action_kwargs()
 
+    if zigtargetinfo.triple.os == "windows":
+        # The linker writes the time of the build to the PE header without it.
+        zig_build_kwargs["env"]["SOURCE_DATE_EPOCH"] = "0"
+
     linkopts = location_expansion(
         ctx = ctx,
         targets = location_targets,
