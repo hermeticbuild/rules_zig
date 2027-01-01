@@ -38,6 +38,7 @@ bzl_library(
         "//zig/private/common:filetypes",
         "//zig/private/common:translate_c",
         "//zig/private/providers:zig_module_info",
+        "//zig/private/providers:zig_target_info",
         "@apple_support//lib:apple_support",
         "@rules_cc//cc:find_cc_toolchain",
         "@rules_cc//cc/common:cc_info",
