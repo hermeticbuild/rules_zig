@@ -1,0 +1,39 @@
+load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
+load("//zig:toolchain.bzl", "zig_libc", "zig_target_toolchain")
+
+# Analysis fixtures only. The contents of the directories are immaterial.
+[
+    copy_to_directory(
+        name = directory,
+        srcs = ["BUILD.bazel"],
+        tags = ["manual"],
+    )
+    for directory in [
+        "include",
+        "lib",
+    ]
+]
+
+zig_libc(
+    name = "glibc",
+    cc_dir = "lib",
+    crt_dir = "lib",
+    include_dir = "include",
+    visibility = ["//zig/tests:__pkg__"],
+)
+
+zig_target_toolchain(
+    name = "target",
+    libc = "glibc",
+    target = "x86_64-linux-gnu.2.28",
+)
+
+toolchain(
+    name = "toolchain",
+    target_compatible_with = [
+        "@platforms//cpu:x86_64",
+        "@platforms//os:linux",
+    ],
+    toolchain = "target",
+    toolchain_type = "//zig/target:toolchain_type",
+)

@@ -19,6 +19,7 @@ load("//zig/private/common:location_expansion.bzl", "location_expansion")
 load("//zig/private/common:translate_c.bzl", "zig_translate_c")
 load("//zig/private/common:zig_cache.bzl", "zig_cache_output")
 load("//zig/private/common:zig_lib_dir.bzl", "zig_lib_dir")
+load("//zig/private/providers:zig_libc_info.bzl", "zig_libc_args")
 load(
     "//zig/private/providers:zig_module_info.bzl",
     "ZigModuleInfo",
@@ -67,7 +68,7 @@ def zig_docs_impl(ctx, *, kind):
             fail("'csrcs' cannot be set without a 'main'. They are taken from the root module defined by the single zig dependency.")
 
     zigtoolchaininfo = zig_exec_group_toolchain(ctx)
-    zigtargetinfo = ctx.toolchains["//zig/target:toolchain_type"].zigtargetinfo
+    target_toolchain = ctx.toolchains["//zig/target:toolchain_type"]
     translate_c_toolchain = translate_c_exec_group_toolchain(ctx)
     translatectoolchaininfo = translate_c_toolchain.translatectoolchaininfo if translate_c_toolchain else None
 
@@ -103,9 +104,10 @@ def zig_docs_impl(ctx, *, kind):
     )
 
     zig_target_platform(
-        target = zigtargetinfo,
+        target = target_toolchain.zigtargetinfo,
         args = global_args,
     )
+    transitive_inputs.append(zig_libc_args(libc = target_toolchain.libc, args = args))
 
     location_targets = ctx.attr.data
 

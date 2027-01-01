@@ -13,6 +13,7 @@ load(
     "zig_exec_group_action_kwargs",
 )
 load("//zig/private/common:semver.bzl", "semver")
+load("//zig/private/providers:zig_libc_info.bzl", "zig_libc_args")
 load("//zig/private/providers:zig_module_info.bzl", "zig_module_info")
 load(
     "//zig/private/providers:zig_toolchain_info.bzl",
@@ -108,6 +109,8 @@ def _builtin_translate_c(*, ctx, zigtoolchaininfo, global_args, compilation_cont
     args = ctx.actions.args()
     args.add(hdr)
     args.add("-lc")
+    libc = ctx.toolchains["//zig/target:toolchain_type"].libc
+    transitive_inputs.append(zig_libc_args(libc = libc, args = args))
     args.add_all(compilation_context.defines, format_each = "-D%s")
     args.add("-I.")
     args.add_all(compilation_context.includes, format_each = "-I%s")
@@ -208,7 +211,9 @@ def _external_translate_c(*, ctx, zigtoolchaininfo, translatectoolchaininfo, com
     if semver.gte(zigtoolchaininfo.zig_version, _TRANSLATE_C_2_MIN_ZIG_VERSION):
         args.add(zig_out, format = "-o=%s")
         args.add(zig_toolchain_lib_dir_path(zigtoolchaininfo), format = "--zig-lib=%s")
-        args.add(ctx.toolchains["//zig/target:toolchain_type"].zigtargetinfo.target, format = "--target=%s")
+        target_toolchain = ctx.toolchains["//zig/target:toolchain_type"]
+        args.add(target_toolchain.zigtargetinfo.target, format = "--target=%s")
+        transitive_inputs.append(zig_libc_args(libc = target_toolchain.libc, args = args, standalone = True))
         args.add("--")
         if zigtoolchaininfo.zig_lib.file != None:
             inputs.append(zigtoolchaininfo.zig_lib.file)

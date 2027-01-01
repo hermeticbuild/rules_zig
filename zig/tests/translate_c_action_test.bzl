@@ -98,9 +98,12 @@ def _external_translate_c_target_test_impl(ctx):
     argv = assert_find_action(env, "ZigTranslateC").argv
     asserts.true(env, "--" in argv, "expected the translate-c 2.x option separator")
     if "--" in argv:
+        options = argv[:argv.index("--")]
+        asserts.false(env, _contains_substring(options, "--libc="))
+        asserts.false(env, "-lc" in options)
         asserts.true(
             env,
-            "--target=aarch64-linux-gnu.2.17" in argv[:argv.index("--")],
+            "--target=aarch64-linux-gnu.2.17" in options,
             "translate-c should receive the configured Zig target before the C arguments",
         )
 

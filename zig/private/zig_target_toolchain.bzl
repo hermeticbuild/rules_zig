@@ -1,6 +1,7 @@
 """Implementation of the zig_target_toolchain rule."""
 
 load("//zig/private/common:zig_target_triple.bzl", "triple")
+load("//zig/private/providers:zig_libc_info.bzl", "ZigLibcInfo")
 load("//zig/private/providers:zig_target_info.bzl", "ZigTargetInfo")
 
 DOC = """\
@@ -54,6 +55,10 @@ ATTRS = {
         doc = "The value of the --dynamic-linker flag.",
         mandatory = False,
     ),
+    "libc": attr.label(
+        doc = "Optional zig_libc installation used for this target's Zig compilation, linking and C translation.",
+        providers = [ZigLibcInfo],
+    ),
 }
 
 def _zig_target_toolchain(ctx):
@@ -85,6 +90,7 @@ def _zig_target_toolchain(ctx):
     )
     toolchain_info = platform_common.ToolchainInfo(
         zigtargetinfo = target_info,
+        libc = ctx.attr.libc[ZigLibcInfo] if ctx.attr.libc else None,
         template_variables = template_variables,
         default = default,
     )
