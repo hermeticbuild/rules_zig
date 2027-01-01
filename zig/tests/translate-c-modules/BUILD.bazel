@@ -1,5 +1,5 @@
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("@rules_zig//zig:defs.bzl", "zig_c_library", "zig_library")
+load("@rules_zig//zig:defs.bzl", "zig_c_library", "zig_library", "zig_static_library")
 
 exports_files(
     [
@@ -43,4 +43,11 @@ zig_library(
     main = "data_global_c.zig",
     visibility = ["//zig/tests:__pkg__"],
     deps = [":data_c"],
+)
+
+zig_static_library(
+    name = "library_with_c",
+    tags = ["manual"],
+    visibility = ["//zig/tests:__pkg__"],
+    deps = ["data_global_c"],
 )

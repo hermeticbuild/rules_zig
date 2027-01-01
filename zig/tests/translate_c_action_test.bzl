@@ -2,7 +2,7 @@
 
 load("@bazel_skylib//lib:partial.bzl", "partial")
 load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts", "unittest")
-load(":util.bzl", "assert_find_action", "canonical_label")
+load(":util.bzl", "assert_find_action", "assert_find_unique_option", "canonical_label")
 
 _SETTINGS_TRANSLATE_C = canonical_label("@//zig/settings:use_standalone_translate_c")
 _EXTRA_TOOLCHAINS = "//command_line_option:extra_toolchains"
@@ -38,6 +38,34 @@ def _builtin_translate_c_action_test_impl(ctx):
     return analysistest.end(env)
 
 _builtin_translate_c_action_test = analysistest.make(_builtin_translate_c_action_test_impl)
+
+def _builtin_translate_c_target_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    argv = assert_find_action(env, "ZigTranslateC").argv
+    asserts.equals(env, "aarch64-linux-gnu.2.17", assert_find_unique_option(env, "-target", argv))
+    return analysistest.end(env)
+
+_builtin_translate_c_target_test = analysistest.make(
+    _builtin_translate_c_target_test_impl,
+    config_settings = {
+        _SETTINGS_TRANSLATE_C: False,
+        "//command_line_option:platforms": canonical_label("@//zig/tests/platforms:aarch64-linux"),
+    },
+)
+
+def _builtin_translate_c_docs_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    target = assert_find_unique_option(env, "-target", assert_find_action(env, "ZigBuildDocs").argv)
+    translations = [a for a in analysistest.target_actions(env) if a.mnemonic == "ZigTranslateC"]
+    asserts.equals(env, 2, len(translations), "Expected C translation for both compilation and documentation")
+    for action in translations:
+        asserts.equals(env, target, assert_find_unique_option(env, "-target", action.argv))
+    return analysistest.end(env)
+
+_builtin_translate_c_docs_test = analysistest.make(
+    _builtin_translate_c_docs_test_impl,
+    config_settings = {_SETTINGS_TRANSLATE_C: False},
+)
 
 def _external_translate_c_action_test_impl(ctx):
     env = analysistest.begin(ctx)
@@ -125,6 +153,16 @@ def translate_c_action_test_suite(name):
         partial.make(
             _builtin_translate_c_action_test,
             target_under_test = "//zig/tests/translate-c-action:c_module",
+            size = "small",
+        ),
+        partial.make(
+            _builtin_translate_c_target_test,
+            target_under_test = "//zig/tests/translate-c-action:c_module_cross",
+            size = "small",
+        ),
+        partial.make(
+            _builtin_translate_c_docs_test,
+            target_under_test = "//zig/tests/translate-c-modules:library_with_c",
             size = "small",
         ),
         partial.make(

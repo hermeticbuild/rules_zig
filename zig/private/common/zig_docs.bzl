@@ -102,6 +102,11 @@ def zig_docs_impl(ctx, *, kind):
         args = global_args,
     )
 
+    zig_target_platform(
+        target = zigtargetinfo,
+        args = global_args,
+    )
+
     location_targets = ctx.attr.data
 
     copts = location_expansion(
@@ -144,11 +149,6 @@ def zig_docs_impl(ctx, *, kind):
 
     zig_settings(
         settings = ctx.attr._settings[ZigSettingsInfo],
-        args = args,
-    )
-
-    zig_target_platform(
-        target = zigtargetinfo,
         args = args,
     )
 

@@ -18,6 +18,7 @@ load("//zig/private/common:location_expansion.bzl", "location_expansion")
 load("//zig/private/common:translate_c.bzl", "zig_translate_c")
 load("//zig/private/common:zig_cache.bzl", "zig_cache_output")
 load("//zig/private/common:zig_lib_dir.bzl", "zig_lib_dir")
+load("//zig/private/providers:zig_target_info.bzl", "zig_target_platform")
 
 DOC = """\
 Defines a Zig C module.
@@ -97,6 +98,11 @@ def _zig_c_library_impl(ctx):
 
     zig_cache_output(
         zigtoolchaininfo = zigtoolchaininfo,
+        args = global_args,
+    )
+
+    zig_target_platform(
+        target = ctx.toolchains["//zig/target:toolchain_type"].zigtargetinfo,
         args = global_args,
     )
 
