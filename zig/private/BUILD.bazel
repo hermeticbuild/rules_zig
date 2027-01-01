@@ -111,6 +111,7 @@ bzl_library(
     srcs = ["zig_toolchain.bzl"],
     visibility = ["//zig:__subpackages__"],
     deps = [
+        "//zig/private/common:absolute_path",
         "//zig/private/common:escape_label",
         "//zig/private/providers:zig_toolchain_info",
     ],
@@ -162,7 +163,10 @@ bzl_library(
     name = "zig_libc",
     srcs = ["zig_libc.bzl"],
     visibility = ["//zig:__subpackages__"],
-    deps = ["//zig/private/providers:zig_libc_info"],
+    deps = [
+        "//zig/private/common:absolute_path",
+        "//zig/private/providers:zig_libc_info",
+    ],
 )
 
 bzl_library(

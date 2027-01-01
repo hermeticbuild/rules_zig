@@ -1,5 +1,5 @@
 load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
-load("//zig:toolchain.bzl", "zig_libc", "zig_target_toolchain")
+load("//zig:toolchain.bzl", "zig_libc", "zig_path_libc", "zig_target_toolchain")
 
 # Analysis fixtures only. The contents of the directories are immaterial.
 [
@@ -19,6 +19,24 @@ zig_libc(
     cc_dir = "lib",
     crt_dir = "lib",
     include_dir = "include",
+    visibility = ["//zig/tests:__pkg__"],
+)
+
+zig_path_libc(
+    name = "system_glibc",
+    cc_dir_path = "/opt/sdk/gcc",
+    crt_dir_path = "/opt/sdk/lib",
+    include_dir_path = "/opt/sdk/include",
+    sys_include_dir_path = "/opt/sdk/include/x86_64-linux-gnu",
+    visibility = ["//zig/tests:__pkg__"],
+)
+
+zig_path_libc(
+    name = "relative_path",
+    cc_dir_path = "relative/gcc",
+    crt_dir_path = "/opt/sdk/lib",
+    include_dir_path = "/opt/sdk/include",
+    tags = ["manual"],
     visibility = ["//zig/tests:__pkg__"],
 )
 

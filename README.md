@@ -171,7 +171,9 @@ call Zig's C ABI `main`. Use Zig's own linker for libc-free executables.
 
 To supply a target libc installation, set the `libc` attribute of
 [`zig_target_toolchain`](docs/toolchains.md#zig_target_toolchain) to a
-[`zig_libc`](docs/toolchains.md#zig_libc) target. This selects the headers
+[`zig_libc`](docs/toolchains.md#zig_libc) target for Bazel-managed directories or
+[`zig_path_libc`](docs/toolchains.md#zig_path_libc) for absolute paths on the
+execution machines. This selects the headers
 for C translation and the installation Zig uses when linking libc.
 When using a C/C++ toolchain, choose the same target ABI and libc for both.
 

@@ -33,6 +33,30 @@ def _config_impl(ctx):
 
 _config_test = analysistest.make(_config_impl)
 
+def _path_config_impl(ctx):
+    env = analysistest.begin(ctx)
+    action = assert_find_action(env, "FileWrite")
+    fields = dict([line.split("=", 1) for line in action.content.splitlines() if line])
+    asserts.equals(env, {
+        "include_dir": "/opt/sdk/include",
+        "sys_include_dir": "/opt/sdk/include/x86_64-linux-gnu",
+        "crt_dir": "/opt/sdk/lib",
+        "gcc_dir": "/opt/sdk/gcc",
+        "msvc_lib_dir": "",
+        "kernel32_lib_dir": "",
+        "darwin_sdk_dir": "",
+    }, fields)
+    return analysistest.end(env)
+
+_path_config_test = analysistest.make(_path_config_impl)
+
+def _relative_path_impl(ctx):
+    env = analysistest.begin(ctx)
+    asserts.expect_failure(env, "cc_dir_path must be an absolute path")
+    return analysistest.end(env)
+
+_relative_path_test = analysistest.make(_relative_path_impl, expect_failure = True)
+
 def _assert_libc(env, action, *, link = False, standalone = False):
     inputs = {f.short_path: f for f in action.inputs.to_list()}
     config = inputs["zig/tests/libc/glibc.txt"]
@@ -108,6 +132,8 @@ def libc_test_suite(name):
     unittest.suite(
         name,
         partial.make(_config_test, target_under_test = "//zig/tests/libc:glibc", size = "small"),
+        partial.make(_path_config_test, target_under_test = "//zig/tests/libc:system_glibc", size = "small"),
+        partial.make(_relative_path_test, target_under_test = "//zig/tests/libc:relative_path", size = "small"),
         partial.make(_zig_link_test, target_under_test = "//zig/tests/simple-binary:binary", size = "small"),
         partial.make(_incremental_test, target_under_test = "//zig/tests/simple-binary:binary", size = "small"),
         partial.make(_cc_link_test, target_under_test = "//zig/tests/simple-binary:binary", size = "small"),

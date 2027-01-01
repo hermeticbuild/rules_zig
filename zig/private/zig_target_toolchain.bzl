@@ -56,7 +56,7 @@ ATTRS = {
         mandatory = False,
     ),
     "libc": attr.label(
-        doc = "Optional zig_libc installation used for this target's Zig compilation, linking and C translation.",
+        doc = "Optional zig_libc or zig_path_libc installation for Zig compilation, linking and C translation.",
         providers = [ZigLibcInfo],
     ),
 }

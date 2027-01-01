@@ -1,5 +1,6 @@
-"""Implementation of the zig_libc rule."""
+"""Implementations of the zig_libc and zig_path_libc rules."""
 
+load("//zig/private/common:absolute_path.bzl", "validate_absolute_path")
 load("//zig/private/providers:zig_libc_info.bzl", "ZigLibcInfo")
 
 DOC = """\
@@ -29,76 +30,114 @@ zig_target_toolchain(
 ```
 """
 
-ATTRS = {
-    "include_dir": attr.label(
-        doc = "Directory containing stdlib.h.",
-        allow_single_file = True,
-        mandatory = True,
-    ),
-    "sys_include_dir": attr.label(
-        doc = "System-specific headers. Defaults to include_dir.",
-        allow_single_file = True,
-    ),
-    "crt_dir": attr.label(
-        doc = "Directory containing startup objects such as crt1.o.",
-        allow_single_file = True,
-        mandatory = True,
-    ),
-    "cc_dir": attr.label(
-        doc = "Directory containing crtbegin.o and crtend.o. Required on Linux, Haiku and SerenityOS.",
-        allow_single_file = True,
-    ),
-    "msvc_lib_dir": attr.label(
-        doc = "Directory containing vcruntime.lib on Windows with MSVC.",
-        allow_single_file = True,
-    ),
-    "kernel32_lib_dir": attr.label(
-        doc = "Directory containing kernel32.lib on Windows with MSVC.",
-        allow_single_file = True,
-    ),
-    "darwin_sdk_dir": attr.label(
-        doc = "SDK root for Darwin targets, including headers and frameworks.",
-        allow_single_file = True,
-    ),
+PATH_DOC = """\
+Defines a libc installation from absolute paths for `zig_target_toolchain`.
+
+Use this rule for directories provided by the execution environment, for
+example in the Nix store or a pinned build image. Every execution machine
+using the installation must provide the same files at these paths.
+Bazel tracks the generated configuration file and cannot track changes
+inside the directories.
+
+```bzl
+load("@rules_zig//zig:toolchain.bzl", "zig_path_libc")
+
+zig_path_libc(
+    name = "system_glibc",
+    include_dir_path = "/usr/include",
+    sys_include_dir_path = "/usr/include/x86_64-linux-gnu",
+    crt_dir_path = "/usr/lib/x86_64-linux-gnu",
+    cc_dir_path = "/usr/lib/gcc/x86_64-linux-gnu/14",
+)
+```
+"""
+
+_HEADER_DIRS = {
+    "include_dir": "Directory containing stdlib.h.",
+    "sys_include_dir": "System-specific headers. Defaults to the main include directory.",
+    "darwin_sdk_dir": "SDK root for Darwin targets, including headers and frameworks.",
 }
 
-def _zig_libc_impl(ctx):
+_LIBRARY_DIRS = {
+    "crt_dir": "Directory containing startup objects such as crt1.o.",
+    "cc_dir": "Directory containing crtbegin.o and crtend.o. Required on Linux, Haiku and SerenityOS.",
+    "msvc_lib_dir": "Directory containing vcruntime.lib on Windows with MSVC.",
+    "kernel32_lib_dir": "Directory containing kernel32.lib on Windows with MSVC.",
+}
+
+_DIRS = _HEADER_DIRS | _LIBRARY_DIRS
+_REQUIRED = ["include_dir", "crt_dir"]
+
+ATTRS = {
+    name: attr.label(
+        doc = doc,
+        allow_single_file = True,
+        mandatory = name in _REQUIRED,
+    )
+    for name, doc in _DIRS.items()
+}
+
+PATH_ATTRS = {
+    name + "_path": attr.string(
+        doc = doc,
+        mandatory = name in _REQUIRED,
+    )
+    for name, doc in _DIRS.items()
+}
+
+def _libc(ctx, directories, *, headers = [], libraries = []):
     config = ctx.actions.declare_file(ctx.label.name + ".txt")
-    headers = {
-        "include_dir": ctx.file.include_dir,
-        "sys_include_dir": ctx.file.sys_include_dir or ctx.file.include_dir,
-        "darwin_sdk_dir": ctx.file.darwin_sdk_dir,
-    }
-    libraries = {
-        "crt_dir": ctx.file.crt_dir,
-        # Zig 0.17 accepts the older spelling as an alias for cc_dir.
-        "gcc_dir": ctx.file.cc_dir,
-        "msvc_lib_dir": ctx.file.msvc_lib_dir,
-        "kernel32_lib_dir": ctx.file.kernel32_lib_dir,
-    }
+    directories["sys_include_dir"] = directories["sys_include_dir"] or directories["include_dir"]
 
     # Zig requires every key, including empty platform-specific fields.
     content = ctx.actions.args()
     content.set_param_file_format("multiline")
-    for key, directory in (headers | libraries).items():
+    for name, directory in directories.items():
+        # Zig 0.17 accepts the older spelling as an alias for cc_dir.
+        key = "gcc_dir" if name == "cc_dir" else name
         if directory:
             content.add_all([directory], format_each = key + "=%s", expand_directories = False)
         else:
             content.add(key + "=")
     ctx.actions.write(config, content)
 
-    compile_inputs = depset([config] + [d for d in headers.values() if d])
+    compile_inputs = depset([config] + headers)
     return [
         DefaultInfo(files = depset([config])),
         ZigLibcInfo(
             config = config,
             compile_inputs = compile_inputs,
-            link_inputs = depset([d for d in libraries.values() if d], transitive = [compile_inputs]),
+            link_inputs = depset(libraries, transitive = [compile_inputs]),
         ),
     ]
+
+def _zig_libc_impl(ctx):
+    directories = {name: getattr(ctx.file, name) for name in _DIRS}
+    return _libc(
+        ctx,
+        directories,
+        headers = [directories[name] for name in _HEADER_DIRS if directories[name]],
+        libraries = [directories[name] for name in _LIBRARY_DIRS if directories[name]],
+    )
+
+def _zig_path_libc_impl(ctx):
+    directories = {}
+    for name in _DIRS:
+        attr_name = name + "_path"
+        path = getattr(ctx.attr, attr_name)
+        if path or name in _REQUIRED:
+            validate_absolute_path(attr_name = attr_name, path = path)
+        directories[name] = path
+    return _libc(ctx, directories)
 
 zig_libc = rule(
     implementation = _zig_libc_impl,
     doc = DOC,
     attrs = ATTRS,
+)
+
+zig_path_libc = rule(
+    implementation = _zig_path_libc_impl,
+    doc = PATH_DOC,
+    attrs = PATH_ATTRS,
 )
