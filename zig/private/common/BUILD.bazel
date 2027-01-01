@@ -41,6 +41,7 @@ bzl_library(
         ":zig_lib_dir",
         ":zig_target_triple",
         "//zig:bazel_tools",
+        "//zig/private/providers:zig_libc_info",
         "//zig/private/providers:zig_module_info",
         "//zig/private/providers:zig_settings_info",
         "//zig/private/providers:zig_target_info",
@@ -102,6 +103,7 @@ bzl_library(
         ":zig_cache",
         ":zig_lib_dir",
         "//zig/private:cc_helper",
+        "//zig/private/providers:zig_libc_info",
         "//zig/private/providers:zig_module_info",
         "//zig/private/providers:zig_settings_info",
         "//zig/private/providers:zig_target_info",
@@ -144,6 +146,7 @@ bzl_library(
         ":exec_groups",
         ":semver",
         "//zig/private:cc_helper",
+        "//zig/private/providers:zig_libc_info",
         "//zig/private/providers:zig_module_info",
         "//zig/private/providers:zig_toolchain_info",
         "@apple_support//lib:apple_support",
@@ -152,6 +155,12 @@ bzl_library(
         "@rules_cc//cc/common:cc_info",
         "@rules_cc//cc/private/rules_impl:objc_common",  # keep
     ],
+)
+
+bzl_library(
+    name = "absolute_path",
+    srcs = ["absolute_path.bzl"],
+    visibility = ["//zig:__subpackages__"],
 )
 
 bzl_library(
@@ -207,6 +216,7 @@ filegroup(
     name = "all_files",
     srcs = [
         ":BUILD.bazel",
+        ":absolute_path.bzl",
         ":bazel_builtin.bzl",
         ":bazel_builtin.zig.tpl",
         ":cc_codegen.bzl",

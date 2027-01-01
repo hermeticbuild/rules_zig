@@ -111,6 +111,7 @@ bzl_library(
     srcs = ["zig_toolchain.bzl"],
     visibility = ["//zig:__subpackages__"],
     deps = [
+        "//zig/private/common:absolute_path",
         "//zig/private/common:escape_label",
         "//zig/private/providers:zig_toolchain_info",
     ],
@@ -122,6 +123,7 @@ bzl_library(
     visibility = ["//zig:__subpackages__"],
     deps = [
         "//zig/private/common:zig_target_triple",
+        "//zig/private/providers:zig_libc_info",
         "//zig/private/providers:zig_target_info",
     ],
 )
@@ -154,6 +156,16 @@ bzl_library(
         "//zig/private/providers:zig_toolchain_info",
         "@rules_cc//cc/common:cc_common",
         "@rules_cc//cc/common:cc_info",
+    ],
+)
+
+bzl_library(
+    name = "zig_libc",
+    srcs = ["zig_libc.bzl"],
+    visibility = ["//zig:__subpackages__"],
+    deps = [
+        "//zig/private/common:absolute_path",
+        "//zig/private/providers:zig_libc_info",
     ],
 )
 
@@ -199,6 +211,7 @@ filegroup(
         ":zig_binary.bzl",
         ":zig_c_library.bzl",
         ":zig_configure.bzl",
+        ":zig_libc.bzl",
         ":zig_library.bzl",
         ":zig_shared_library.bzl",
         ":zig_static_library.bzl",

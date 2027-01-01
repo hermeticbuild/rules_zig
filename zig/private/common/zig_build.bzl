@@ -37,6 +37,7 @@ load("//zig/private/common:thin_lto.bzl", "zig_thin_lto_prelink", "zig_thin_lto_
 load("//zig/private/common:translate_c.bzl", "zig_translate_c")
 load("//zig/private/common:zig_cache.bzl", "zig_cache_output")
 load("//zig/private/common:zig_lib_dir.bzl", "zig_lib_dir")
+load("//zig/private/providers:zig_libc_info.bzl", "zig_libc_args")
 load(
     "//zig/private/providers:zig_module_info.bzl",
     "ZigModuleInfo",
@@ -308,7 +309,7 @@ def _common_zig_args(*, zigtoolchaininfo, settings, zigtargetinfo, args):
         args = args,
     )
 
-def _compile(ctx, *, compilation_name, zigtoolchaininfo, command, compiler_args, incremental = False, worker = None, **kwargs):
+def _compile(ctx, *, compilation_name, zigtoolchaininfo, command, compiler_args, incremental = False, worker = None, libc_inputs = None, **kwargs):
     """Register a compilation through the selected execution adapter."""
     executable = zig_toolchain_executable(zigtoolchaininfo)
     startup = ctx.actions.args()
@@ -332,6 +333,10 @@ def _compile(ctx, *, compilation_name, zigtoolchaininfo, command, compiler_args,
             "requires-worker-protocol": "json",
         }
         if incremental:
+            if libc_inputs:
+                # Restart the persistent compiler when the target installation changes.
+                kwargs["tools"].append(libc_inputs)
+
             # The final delimiter separates the Zig arguments from worker metadata.
             compiler_args.add("--")
             compiler_args.add(compilation_name, format = "name=%s")
@@ -374,7 +379,9 @@ def zig_build_impl(ctx, *, kind):
 
     # Resolve toolchains and select the execution and link modes.
     zigtoolchaininfo = zig_exec_group_toolchain(ctx)
-    zigtargetinfo = ctx.toolchains["//zig/target:toolchain_type"].zigtargetinfo
+    target_toolchain = ctx.toolchains["//zig/target:toolchain_type"]
+    zigtargetinfo = target_toolchain.zigtargetinfo
+    libc = target_toolchain.libc
     translate_c_toolchain = translate_c_exec_group_toolchain(ctx)
     translatectoolchaininfo = translate_c_toolchain.translatectoolchaininfo if translate_c_toolchain else None
 
@@ -672,6 +679,13 @@ def zig_build_impl(ctx, *, kind):
     if output_kind == "shared_library":
         args.add("-dynamic")
 
+    libc_inputs = zig_libc_args(
+        libc = libc,
+        args = args,
+        link = output_kind in ("executable", "shared_library"),
+    )
+    transitive_inputs.append(libc_inputs)
+
     if use_cc_common_link:
         # Compile for the C runtime that supplies process startup.
         args.add("-lc")
@@ -851,6 +865,7 @@ def zig_build_impl(ctx, *, kind):
         compiler_args = args,
         incremental = incremental,
         worker = worker,
+        libc_inputs = libc_inputs,
         outputs = compile_outputs,
         inputs = inputs,
         mnemonic = mnemonic,
@@ -935,6 +950,11 @@ def zig_build_impl(ctx, *, kind):
             runtime_inputs = [ctx.file._compiler_rt_src, zigtoolchaininfo.validation]
             if zigtoolchaininfo.zig_lib.file:
                 runtime_inputs.append(zigtoolchaininfo.zig_lib.file)
+
+            runtime_inputs = depset(
+                runtime_inputs,
+                transitive = [zig_libc_args(libc = libc, args = runtime_args)],
+            )
 
             _compile(
                 ctx,

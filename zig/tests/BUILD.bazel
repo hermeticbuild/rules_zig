@@ -7,6 +7,7 @@ load(":dsym_test.bzl", "dsym_test_suite")
 load(":emit_attr_test.bzl", "emit_attr_test_suite")
 load(":host_toolchain_test.bzl", "host_toolchain_test_suite")
 load(":incremental_test.bzl", "incremental_test_suite")
+load(":libc_test.bzl", "libc_test_suite")
 load(":mode_test.bzl", "mode_test_suite")
 load(":module_info_test.bzl", "module_info_test_suite")
 load(":path_toolchain_test.bzl", "path_toolchain_test_suite")
@@ -42,6 +43,8 @@ emit_attr_test_suite(name = "emit_attr_test")
 host_toolchain_test_suite(name = "host_toolchain_test")
 
 incremental_test_suite(name = "incremental_test")
+
+libc_test_suite(name = "libc_test")
 
 use_cc_common_link_test_suite(name = "use_cc_common_link_test")
 

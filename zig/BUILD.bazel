@@ -56,6 +56,7 @@ bzl_library(
     srcs = ["toolchain.bzl"],
     visibility = ["//visibility:public"],
     deps = [
+        "//zig/private:zig_libc",
         "//zig/private:zig_target_toolchain",
         "//zig/private:zig_toolchain",
     ],

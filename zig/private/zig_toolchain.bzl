@@ -1,5 +1,6 @@
 """Implementation of the zig_toolchain rule."""
 
+load("//zig/private/common:absolute_path.bzl", "validate_absolute_path")
 load("//zig/private/common:escape_label.bzl", "escape_label")
 load(
     "//zig/private/providers:zig_toolchain_info.bzl",
@@ -120,18 +121,6 @@ PATH_ATTRS = {
     ),
 } | _VALIDATION_ATTRS
 
-def _is_absolute_path(path):
-    # bazel_skylib paths.is_absolute only supports Unix-style paths.
-    return (
-        path.startswith("/") or
-        path.startswith("\\\\") or
-        (len(path) >= 3 and path[1] == ":" and (path[2] == "/" or path[2] == "\\"))
-    )
-
-def _validate_absolute_path(*, attr_name, path):
-    if not _is_absolute_path(path):
-        fail("{} must be an absolute path, got '{}'.".format(attr_name, path))
-
 def _validate_zig_version(ctx, *, zig_exe, tools, zig_version):
     # Toolchain instances share the target configuration's output directory,
     # even when Bazel resolves them for different execution platforms.
@@ -218,8 +207,8 @@ def _zig_path_toolchain_impl(ctx):
     zig_version = ctx.attr.zig_version
     zig_cache = ctx.attr.zig_cache
 
-    _validate_absolute_path(attr_name = "zig_exe_path", path = zig_exe_path)
-    _validate_absolute_path(attr_name = "zig_lib_path", path = zig_lib_path)
+    validate_absolute_path(attr_name = "zig_exe_path", path = zig_exe_path)
+    validate_absolute_path(attr_name = "zig_lib_path", path = zig_lib_path)
 
     validation = _validate_zig_version(
         ctx,

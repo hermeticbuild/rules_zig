@@ -2,6 +2,103 @@
 
 Rules to declare Zig toolchains.
 
+<a id="zig_libc"></a>
+
+## zig_libc
+
+<pre>
+load("@rules_zig//zig:toolchain.bzl", "zig_libc")
+
+zig_libc(<a href="#zig_libc-name">name</a>, <a href="#zig_libc-cc_dir">cc_dir</a>, <a href="#zig_libc-crt_dir">crt_dir</a>, <a href="#zig_libc-darwin_sdk_dir">darwin_sdk_dir</a>, <a href="#zig_libc-include_dir">include_dir</a>, <a href="#zig_libc-kernel32_lib_dir">kernel32_lib_dir</a>, <a href="#zig_libc-msvc_lib_dir">msvc_lib_dir</a>,
+         <a href="#zig_libc-sys_include_dir">sys_include_dir</a>)
+</pre>
+
+Defines a libc installation for `zig_target_toolchain`.
+
+Each label provides a single directory matching a field of Zig's
+`std.zig.LibCInstallation`. The default output is the generated `--libc` file.
+It uses the backwards-compatible spelling `gcc_dir` for `cc_dir`.
+The target selects the ABI and determines which directories are required.
+Providing an installation leaves the decision to link libc to the consuming rule.
+
+```bzl
+load("@rules_zig//zig:toolchain.bzl", "zig_libc", "zig_target_toolchain")
+
+zig_libc(
+    name = "glibc",
+    include_dir = ":headers",
+    crt_dir = ":libraries",
+    cc_dir = ":libraries",
+)
+
+zig_target_toolchain(
+    name = "linux_x86_64",
+    target = "x86_64-linux-gnu.2.28",
+    libc = ":glibc",
+)
+```
+
+**ATTRIBUTES**
+
+
+| Name  | Description | Type | Mandatory | Default |
+| :------------- | :------------- | :------------- | :------------- | :------------- |
+| <a id="zig_libc-name"></a>name |  A unique name for this target.   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
+| <a id="zig_libc-cc_dir"></a>cc_dir |  Directory containing crtbegin.o and crtend.o. Required on Linux, Haiku and SerenityOS.   | <a href="https://bazel.build/concepts/labels">Label</a> | optional |  `None`  |
+| <a id="zig_libc-crt_dir"></a>crt_dir |  Directory containing startup objects such as crt1.o.   | <a href="https://bazel.build/concepts/labels">Label</a> | required |  |
+| <a id="zig_libc-darwin_sdk_dir"></a>darwin_sdk_dir |  SDK root for Darwin targets, including headers and frameworks.   | <a href="https://bazel.build/concepts/labels">Label</a> | optional |  `None`  |
+| <a id="zig_libc-include_dir"></a>include_dir |  Directory containing stdlib.h.   | <a href="https://bazel.build/concepts/labels">Label</a> | required |  |
+| <a id="zig_libc-kernel32_lib_dir"></a>kernel32_lib_dir |  Directory containing kernel32.lib on Windows with MSVC.   | <a href="https://bazel.build/concepts/labels">Label</a> | optional |  `None`  |
+| <a id="zig_libc-msvc_lib_dir"></a>msvc_lib_dir |  Directory containing vcruntime.lib on Windows with MSVC.   | <a href="https://bazel.build/concepts/labels">Label</a> | optional |  `None`  |
+| <a id="zig_libc-sys_include_dir"></a>sys_include_dir |  System-specific headers. Defaults to the main include directory.   | <a href="https://bazel.build/concepts/labels">Label</a> | optional |  `None`  |
+
+
+<a id="zig_path_libc"></a>
+
+## zig_path_libc
+
+<pre>
+load("@rules_zig//zig:toolchain.bzl", "zig_path_libc")
+
+zig_path_libc(<a href="#zig_path_libc-name">name</a>, <a href="#zig_path_libc-cc_dir_path">cc_dir_path</a>, <a href="#zig_path_libc-crt_dir_path">crt_dir_path</a>, <a href="#zig_path_libc-darwin_sdk_dir_path">darwin_sdk_dir_path</a>, <a href="#zig_path_libc-include_dir_path">include_dir_path</a>,
+              <a href="#zig_path_libc-kernel32_lib_dir_path">kernel32_lib_dir_path</a>, <a href="#zig_path_libc-msvc_lib_dir_path">msvc_lib_dir_path</a>, <a href="#zig_path_libc-sys_include_dir_path">sys_include_dir_path</a>)
+</pre>
+
+Defines a libc installation from absolute paths for `zig_target_toolchain`.
+
+Use this rule for directories provided by the execution environment, for
+example in the Nix store or a pinned build image. Every execution machine
+using the installation must provide the same files at these paths.
+Bazel tracks the generated configuration file and cannot track changes
+inside the directories.
+
+```bzl
+load("@rules_zig//zig:toolchain.bzl", "zig_path_libc")
+
+zig_path_libc(
+    name = "system_glibc",
+    include_dir_path = "/usr/include",
+    sys_include_dir_path = "/usr/include/x86_64-linux-gnu",
+    crt_dir_path = "/usr/lib/x86_64-linux-gnu",
+    cc_dir_path = "/usr/lib/gcc/x86_64-linux-gnu/14",
+)
+```
+
+**ATTRIBUTES**
+
+
+| Name  | Description | Type | Mandatory | Default |
+| :------------- | :------------- | :------------- | :------------- | :------------- |
+| <a id="zig_path_libc-name"></a>name |  A unique name for this target.   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
+| <a id="zig_path_libc-cc_dir_path"></a>cc_dir_path |  Directory containing crtbegin.o and crtend.o. Required on Linux, Haiku and SerenityOS.   | String | optional |  `""`  |
+| <a id="zig_path_libc-crt_dir_path"></a>crt_dir_path |  Directory containing startup objects such as crt1.o.   | String | required |  |
+| <a id="zig_path_libc-darwin_sdk_dir_path"></a>darwin_sdk_dir_path |  SDK root for Darwin targets, including headers and frameworks.   | String | optional |  `""`  |
+| <a id="zig_path_libc-include_dir_path"></a>include_dir_path |  Directory containing stdlib.h.   | String | required |  |
+| <a id="zig_path_libc-kernel32_lib_dir_path"></a>kernel32_lib_dir_path |  Directory containing kernel32.lib on Windows with MSVC.   | String | optional |  `""`  |
+| <a id="zig_path_libc-msvc_lib_dir_path"></a>msvc_lib_dir_path |  Directory containing vcruntime.lib on Windows with MSVC.   | String | optional |  `""`  |
+| <a id="zig_path_libc-sys_include_dir_path"></a>sys_include_dir_path |  System-specific headers. Defaults to the main include directory.   | String | optional |  `""`  |
+
+
 <a id="zig_path_toolchain"></a>
 
 ## zig_path_toolchain
@@ -37,7 +134,7 @@ available on every execution machine that can run actions using this toolchain.
 <pre>
 load("@rules_zig//zig:toolchain.bzl", "zig_target_toolchain")
 
-zig_target_toolchain(<a href="#zig_target_toolchain-name">name</a>, <a href="#zig_target_toolchain-dynamic_linker">dynamic_linker</a>, <a href="#zig_target_toolchain-target">target</a>)
+zig_target_toolchain(<a href="#zig_target_toolchain-name">name</a>, <a href="#zig_target_toolchain-dynamic_linker">dynamic_linker</a>, <a href="#zig_target_toolchain-libc">libc</a>, <a href="#zig_target_toolchain-target">target</a>)
 </pre>
 
 Defines a Zig target configuration toolchain.
@@ -87,6 +184,7 @@ toolchain(
 | :------------- | :------------- | :------------- | :------------- | :------------- |
 | <a id="zig_target_toolchain-name"></a>name |  A unique name for this target.   | <a href="https://bazel.build/concepts/labels#target-names">Name</a> | required |  |
 | <a id="zig_target_toolchain-dynamic_linker"></a>dynamic_linker |  The value of the --dynamic-linker flag.   | String | optional |  `""`  |
+| <a id="zig_target_toolchain-libc"></a>libc |  Optional zig_libc or zig_path_libc installation for Zig compilation, linking and C translation.   | <a href="https://bazel.build/concepts/labels">Label</a> | optional |  `None`  |
 | <a id="zig_target_toolchain-target"></a>target |  The value of the -target flag.   | String | required |  |
 
 
