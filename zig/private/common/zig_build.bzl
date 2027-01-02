@@ -43,6 +43,7 @@ load(
     "ZigModuleInfo",
     "zig_module_info",
     "zig_module_specifications",
+    "zig_module_supports_path_mapping",
 )
 load(
     "//zig/private/providers:zig_settings_info.bzl",
@@ -794,14 +795,16 @@ def zig_build_impl(ctx, *, kind):
         map_common_paths and
         worker == None and
         mnemonic == "ZigBuildObj" and
-        root_module.supports_path_mapping and
         not ctx.attr.csrcs and
-        not ctx.attr.copts
+        not ctx.attr.copts and
+        zig_module_supports_path_mapping(root_module, ctx.bin_dir) and
+        (not c_module or zig_module_supports_path_mapping(c_module, ctx.bin_dir))
     )
     zig_module_specifications(
         root_module = root_module,
         args = args,
         c_module = c_module,
+        output = compile_outputs[0] if map_object_paths else None,
     )
 
     transitive_inputs.append(root_module.transitive_inputs)

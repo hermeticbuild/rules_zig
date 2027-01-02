@@ -122,8 +122,9 @@ them through Bazel by using the `--repo_env` flag.
 With `--experimental_output_paths=strip`, Bazel can reuse Zig SDK validation,
 native compiler runtime objects and one-shot `ZigBuildObj` actions across
 configurations that differ only in their output paths. Object compilation
-currently requires `use_cc_common_link` and pure Zig modules without C
-dependencies, C sources or C compiler flags.
+requires `use_cc_common_link` without `csrcs` or `copts`. C dependencies
+are supported when generated headers and include paths share the object's
+output root and defines contain no configured output paths.
 
 Use `tags = ["no-path-mapping"]` on a build target if custom flags or tools
 depend on the original configured paths.
