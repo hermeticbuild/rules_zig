@@ -2,7 +2,10 @@
 """
 
 load("@bazel_skylib//lib:paths.bzl", "paths")
+load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
 load("@bazel_skylib//rules:diff_test.bzl", "diff_test")
+load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
+load("//zig/private/common:cdeps.bzl", "zig_cdeps_copts", "zig_cdeps_support_path_mapping")
 load("//zig/private/common:escape_label.bzl", "escape_label")
 load(
     "//zig/private/providers:zig_module_info.bzl",
@@ -389,12 +392,45 @@ _write_simple_module_with_import_name_specs_args = rule(
     },
 )
 
+def _c_include_paths_test_impl(ctx):
+    env = unittest.begin(ctx)
+    root = ctx.bin_dir.path
+    cc = cc_common.create_compilation_context(
+        includes = depset([root + "/first", "src", root + "/last"]),
+        quote_includes = depset([root]),
+        system_includes = depset([root + "/system"]),
+        framework_includes = depset([root + "/framework"]),
+    )
+    asserts.true(env, zig_cdeps_support_path_mapping(cc, ctx.bin_dir))
+    asserts.equals(env, zig_cdeps_copts(cc), zig_cdeps_copts(cc, root, root))
+    asserts.equals(env, [
+        "-Imapped/first",
+        "-Isrc",
+        "-Imapped/last",
+        "-Imapped",
+        "-isystem",
+        "mapped/system",
+        "-Fmapped/framework",
+    ], zig_cdeps_copts(cc, root, "mapped"))
+
+    # Two configurations' search roots can overlap after mapping even
+    # when their individual files do not collide.
+    mixed = cc_common.create_compilation_context(
+        includes = depset([root + "/first", "bazel-out/other/bin/last"]),
+    )
+    asserts.false(env, zig_cdeps_support_path_mapping(mixed, ctx.bin_dir))
+    return unittest.end(env)
+
+_c_include_paths_test = unittest.make(_c_include_paths_test_impl)
+
 def module_info_test_suite(name):
     """Generate module info test suite.
 
     Args:
         name: The name of the test suite.
     """
+    _c_include_paths_test(name = name + "_c_include_paths", size = "small")
+
     _write_simple_module_expected_specs_args(
         name = name + "_simple_expected",
         mod = "//zig/tests/multiple-sources-module:data",
@@ -573,6 +609,7 @@ def module_info_test_suite(name):
     native.test_suite(
         name = name,
         tests = [
+            name + "_c_include_paths",
             name + "_simple_diff_test",
             name + "_nested_diff_test",
             name + "_simple_with_c_diff_test",

@@ -28,7 +28,41 @@ def zig_cdeps_libcxx_flags(linker_input):
         return linker_input.user_link_flags
     return None
 
-def zig_cdeps_copts(compilation_context):
+def zig_cdeps_support_path_mapping(compilation_context, bin_dir):
+    """Checks C arguments before opting an action into path mapping.
+
+    Args:
+        compilation_context: Merged compilation context of the action.
+        bin_dir: Configured output root of the action.
+
+    Returns:
+        True if generated headers and search paths share the output root.
+    """
+
+    # Bazel detects file collisions, but merging disjoint directories can
+    # still make an earlier -I shadow a later header. Check once per action,
+    # before registration, using the merged context across all modules.
+    for header in compilation_context.headers.to_list():
+        if not header.is_source and header.root.path != bin_dir.path:
+            return False
+
+    output_prefix = bin_dir.path.partition("/")[0] + "/"
+    for define in compilation_context.defines.to_list():
+        if output_prefix in define:
+            return False
+    for directories in [
+        compilation_context.includes,
+        compilation_context.quote_includes,
+        compilation_context.system_includes,
+        getattr(compilation_context, "external_includes", depset()),
+        compilation_context.framework_includes,
+    ]:
+        for path in directories.to_list():
+            if output_prefix in path and path != bin_dir.path and not path.startswith(bin_dir.path + "/"):
+                return False
+    return True
+
+def zig_cdeps_copts(compilation_context, bin_dir = None, mapped_bin_dir = None):
     """Renders CcInfo.compilation_context as Zig flags.
 
     Zig requires C dependency flags to be set within the consuming module's
@@ -65,23 +99,35 @@ def zig_cdeps_copts(compilation_context):
 
     Args:
         compilation_context: `CompilationContext`.
+        bin_dir: Configured output root path, or None for unmapped actions.
+        mapped_bin_dir: Output root path read from the File during Args expansion.
 
     Returns:
         list of string, Zig compiler flags.
     """
+
+    def include_path(path):
+        # CcInfo exposes directories as strings, including the bin root itself.
+        # Only rebase complete root components. Source paths stay as provided.
+        if bin_dir == mapped_bin_dir:
+            return path
+        if path == bin_dir or path.startswith(bin_dir + "/"):
+            return mapped_bin_dir + path[len(bin_dir):]
+        return path
+
     copts = []
     copts.extend(["-D%s" % define for define in compilation_context.defines.to_list()])
-    copts.extend(["-I%s" % include for include in compilation_context.includes.to_list()])
+    copts.extend(["-I%s" % include_path(include) for include in compilation_context.includes.to_list()])
 
     # Note, Zig does not support `-iquote` as of Zig 0.12.0
-    copts.extend(["-I%s" % include for include in compilation_context.quote_includes.to_list()])
+    copts.extend(["-I%s" % include_path(include) for include in compilation_context.quote_includes.to_list()])
     for include in compilation_context.system_includes.to_list():
-        copts.extend(["-isystem", include])
+        copts.extend(["-isystem", include_path(include)])
     if hasattr(compilation_context, "external_includes"):
         # Added in Bazel 7, see https://github.com/bazelbuild/bazel/commit/a6ef0b341a8ffe8ab27e5ace79d8eaae158c422b
         for include in compilation_context.external_includes.to_list():
-            copts.extend(["-isystem", include])
-    copts.extend(["-F%s" % include for include in compilation_context.framework_includes.to_list()])
+            copts.extend(["-isystem", include_path(include)])
+    copts.extend(["-F%s" % include_path(include) for include in compilation_context.framework_includes.to_list()])
     return copts
 
 def zig_cdeps_linker_inputs(*, linking_context, solib_parents, os, abi, prefer_pic, inputs, args, data):

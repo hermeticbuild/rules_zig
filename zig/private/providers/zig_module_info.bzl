@@ -2,7 +2,7 @@
 
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("//zig/private:cc_helper.bzl", "need_translate_c")
-load("//zig/private/common:cdeps.bzl", "zig_cdeps_copts")
+load("//zig/private/common:cdeps.bzl", "zig_cdeps_copts", "zig_cdeps_support_path_mapping")
 
 DOC = """\
 Information about a Zig module.
@@ -19,7 +19,7 @@ FIELDS = {
     "canonical_name": "string, The canonical name may differ from the import name via remapping.",
     "module_context": "struct, per module compilation context required when depending on the module.",
     "cc_info": "CcInfo or None, Merged CcInfo from all transitive dependencies.",
-    "supports_path_mapping": "bool, Whether this module and all of its dependencies support mapped paths.",
+    "supports_path_mapping": "bool, Whether Zig options in this module and its dependencies support mapped paths.",
     "transitive_module_contexts": "depset of struct, All compilation context required by direct and transitive dependencies.",
     "transitive_inputs": "depset of File, All dependencies required when depending on the module, including transitive dependencies.",
 }
@@ -75,10 +75,9 @@ def zig_module_info(*, name, canonical_name, main, srcs = [], extra_srcs = [], d
 
     module_context = _zig_module_context(name, canonical_name, main, deps, cdeps, direct_compilation_context, zigopts, import_names)
 
-    # C include paths and location-expanded flags can contain configured paths
-    # that Bazel cannot remap. Check each module once, when it is constructed.
+    # Check location-expanded flags once per module. C include roots must
+    # be checked against the final consuming action's configuration.
     supports_path_mapping = (
-        not cdeps and
         not any(["bazel-out/" in opt for opt in zigopts]) and
         all([dep.supports_path_mapping for dep in deps])
     )
@@ -94,31 +93,50 @@ def zig_module_info(*, name, canonical_name, main, srcs = [], extra_srcs = [], d
 
     return module
 
+def zig_module_supports_path_mapping(module, bin_dir):
+    """Check all transitive module options and C inputs for the given output root."""
+    return module.supports_path_mapping and zig_cdeps_support_path_mapping(module.cc_info.compilation_context, bin_dir)
+
 def _render_per_module_args(module):
+    return _module_args(module, None, None)
+
+def _module_args(module, bin_dir, mapped_bin_dir):
     args = []
     for mapping in module.dependency_mappings:
         args.extend(["--dep", "{}={}".format(mapping.name, mapping.canonical_name)])
 
-    args.extend(zig_cdeps_copts(module.compilation_context))
+    args.extend(zig_cdeps_copts(module.compilation_context, bin_dir, mapped_bin_dir))
     args.extend(module.zigopts)
 
     args.append("-M{name}={src}".format(name = module.canonical_name, src = module.main.path))
 
     return args
 
-def zig_module_specifications(*, root_module, args, c_module = None):
+def _module_renderer(output):
+    # The configured root is known now. Read the mapped root only in map_each
+    # so this works with mapping disabled and per-action collision fallback.
+    bin_dir = output.root.path
+
+    def render(module):
+        return _module_args(module, bin_dir, output.root.path)
+
+    return render
+
+def zig_module_specifications(*, root_module, args, c_module = None, output = None):
     """Collect inputs and flags to build Zig modules.
 
     Args:
         root_module: ZigModuleInfo; The root module for which to render args.
         args: Args; mutable, Append the needed Zig compiler flags to this object.
+        output: File used to map C include directories for eligible actions.
         c_module: ZigModuleInfo or None; If not None, the global C translation module to depend on.
     """
 
     # The first module is the main module.
-    args.add_all([root_module.module_context], map_each = _render_per_module_args)
-    args.add_all(root_module.transitive_module_contexts, map_each = _render_per_module_args)
+    render = _module_renderer(output) if output else _render_per_module_args
+    args.add_all([root_module.module_context], map_each = render, allow_closure = True)
+    args.add_all(root_module.transitive_module_contexts, map_each = render, allow_closure = True)
 
     if c_module:
-        args.add_all([c_module.module_context], map_each = _render_per_module_args)
-        args.add_all(c_module.transitive_module_contexts, map_each = _render_per_module_args)
+        args.add_all([c_module.module_context], map_each = render, allow_closure = True)
+        args.add_all(c_module.transitive_module_contexts, map_each = render, allow_closure = True)
