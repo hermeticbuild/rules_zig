@@ -1,23 +1,26 @@
 """Handle translate-c pass."""
 
 load("@apple_support//lib:apple_support.bzl", "apple_support")
+load("@bazel_lib//lib:paths.bzl", "relative_file")
 load("@bazel_skylib//lib:paths.bzl", "paths")
 load("@rules_cc//cc:action_names.bzl", "ACTION_NAMES")
 load("@rules_cc//cc/common:cc_common.bzl", "cc_common")
 load("@rules_cc//cc/common:cc_info.bzl", "CcInfo")
 load("//zig/private:cc_helper.bzl", "find_cc_toolchain")
+load("//zig/private/common:cdeps.bzl", "zig_cdeps_copts", "zig_cdeps_support_path_mapping")
 load("//zig/private/common:escape_label.bzl", "escape_label", "escape_label_str")
 load(
     "//zig/private/common:exec_groups.bzl",
     "translate_c_exec_group_action_kwargs",
     "zig_exec_group_action_kwargs",
+    "zig_path_mapping_requirements",
 )
 load("//zig/private/common:semver.bzl", "semver")
 load("//zig/private/providers:zig_module_info.bzl", "zig_module_info")
 load(
     "//zig/private/providers:zig_toolchain_info.bzl",
-    "zig_toolchain_executable_path",
-    "zig_toolchain_lib_dir_path",
+    "zig_toolchain_executable",
+    "zig_toolchain_lib_dir",
 )
 
 _DEFAULT_SYSROOT_INCLUDE_DIRS = [
@@ -81,15 +84,49 @@ def _extract_sysroot(command_line):
 
     return sysroot
 
-def _include_path_for_file(file):
-    if (file.is_source == False):
+def _include_path_for_file(file, umbrella, standalone):
+    if standalone and not file.is_source:
         virtual_include_prefix = "/_virtual_includes/{}/".format(file.owner.name)
         virtual_include_idx = file.path.find(virtual_include_prefix)
         if (virtual_include_idx > 0):
             return file.path[virtual_include_idx + len(virtual_include_prefix):]
-    if (file.owner.repo_name):
+
+    # A consuming action may fall back to configured paths independently
+    # of the writer. Quoted includes within one root work in both layouts.
+    if file.root.path == umbrella.root.path:
+        return relative_file(file.path, umbrella.path)
+    if standalone and file.owner.repo_name:
         return file.path.removeprefix(file.owner.workspace_root + "/")
     return file.path
+
+def _write_umbrella(ctx, output_prefix, headers, *, standalone):
+    hdr = ctx.actions.declare_file("{}{}_c.h".format(output_prefix, ctx.label.name))
+    ctx.actions.write(hdr, "\n".join([
+        '#include "{}"'.format(_include_path_for_file(file, hdr, standalone))
+        for file in headers
+    ]))
+    return hdr
+
+def _add_cdeps_args(args, compilation_context, output):
+    bin_dir = output.root.path
+
+    def render(cc):
+        return zig_cdeps_copts(cc, bin_dir, output.root.path)
+
+    args.add("-I.")
+    args.add_all([compilation_context], map_each = render, allow_closure = True)
+
+def _execution_requirements(ctx, compilation_context, copts, cc_toolchain, command_line = []):
+    # Location-expanded and toolchain flags may already contain configured
+    # paths. Keep these actions unmapped instead of rewriting opaque strings.
+    output_root = ctx.bin_dir.path.partition("/")[0] + "/"
+    flags = copts + command_line
+    if cc_toolchain:
+        flags = flags + cc_toolchain.built_in_include_directories
+    requirements = {tag: "" for tag in ctx.attr.tags}
+    if not any([output_root in arg for arg in flags]) and zig_cdeps_support_path_mapping(compilation_context, ctx.bin_dir):
+        requirements.update(zig_path_mapping_requirements(ctx))
+    return requirements
 
 def _is_local_config_apple_cc(cc_toolchain):
     return cc_toolchain and "local_config_apple_cc" in cc_toolchain.compiler_executable
@@ -98,28 +135,14 @@ def _builtin_translate_c(*, ctx, zigtoolchaininfo, global_args, compilation_cont
     inputs = list(copts_inputs)
     transitive_inputs = [compilation_context.headers]
 
-    hdr = ctx.actions.declare_file("{}{}_c.h".format(output_prefix, ctx.label.name))
-    ctx.actions.write(hdr, "\n".join([
-        '#include "{}"'.format(hdr.path)
-        for hdr in compilation_context.direct_public_headers
-    ]))
+    hdr = _write_umbrella(ctx, output_prefix, compilation_context.direct_public_headers, standalone = False)
     inputs.append(hdr)
 
+    zig_out = ctx.actions.declare_file("{}{}_c.zig".format(output_prefix, ctx.label.name))
     args = ctx.actions.args()
     args.add(hdr)
     args.add("-lc")
-    args.add_all(compilation_context.defines, format_each = "-D%s")
-    args.add("-I.")
-    args.add_all(compilation_context.includes, format_each = "-I%s")
-
-    # Note, Zig does not support `-iquote` as of Zig 0.12.0
-    # args.add_all(compilation_context.quote_includes, format_each = "-iquote%s")
-    args.add_all(compilation_context.quote_includes, format_each = "-I%s")
-    args.add_all(compilation_context.system_includes, before_each = "-isystem")
-
-    # Added in Bazel 7, see https://github.com/bazelbuild/bazel/commit/a6ef0b341a8ffe8ab27e5ace79d8eaae158c422b
-    args.add_all(getattr(compilation_context, "external_includes", []), before_each = "-isystem")
-    args.add_all(compilation_context.framework_includes, format_each = "-F%s")
+    _add_cdeps_args(args, compilation_context, zig_out)
 
     # If there is a CC toolchain, add builtin directories.
     # This allows including to extra headers provided directly by the toolchain.
@@ -131,25 +154,27 @@ def _builtin_translate_c(*, ctx, zigtoolchaininfo, global_args, compilation_cont
 
     args.add_all(copts)
 
-    zig_out = ctx.actions.declare_file("{}{}_c.zig".format(output_prefix, ctx.label.name))
     inputs.extend([zigtoolchaininfo.validation])
     if zigtoolchaininfo.zig_lib.file != None:
         inputs.append(zigtoolchaininfo.zig_lib.file)
 
+    command = ctx.actions.args()
+    command.add(zig_out)
+    command.add(zig_toolchain_executable(zigtoolchaininfo))
+    command.add("translate-c")
     ctx.actions.run_shell(
-        command = "${{@}} > {}".format(zig_out.path),
+        command = 'out="$1"; shift; "$@" > "$out"',
         inputs = depset(
             direct = inputs,
             transitive = transitive_inputs,
         ),
         outputs = [zig_out],
-        arguments = [zig_toolchain_executable_path(zigtoolchaininfo), "translate-c", global_args, args],
+        arguments = [command, global_args, args],
         mnemonic = "ZigTranslateC",
         progress_message = "zig translate-c %{label}",
-        execution_requirements = {tag: "" for tag in ctx.attr.tags},
+        execution_requirements = _execution_requirements(ctx, compilation_context, copts, cc_toolchain),
         env = {
             "ZIG_GLOBAL_CACHE_DIR": zigtoolchaininfo.zig_cache,
-            "ZIG_LIB_DIR": zig_toolchain_lib_dir_path(zigtoolchaininfo),
             "ZIG_LOCAL_CACHE_DIR": zigtoolchaininfo.zig_cache,
         },
         tools = [zigtoolchaininfo.zig_exe.file] if zigtoolchaininfo.zig_exe.file else [],
@@ -194,11 +219,7 @@ def _external_translate_c(*, ctx, zigtoolchaininfo, translatectoolchaininfo, com
         hdrs = cc_results.objects + hdrs
         transitive_inputs.append(depset(direct = cc_results.objects))
 
-    hdr = ctx.actions.declare_file("{}{}_c.h".format(output_prefix, ctx.label.name))
-    ctx.actions.write(hdr, "\n".join([
-        '#include "{}"'.format(_include_path_for_file(hdr))
-        for hdr in hdrs
-    ]))
+    hdr = _write_umbrella(ctx, output_prefix, hdrs, standalone = True)
     inputs.append(hdr)
 
     zig_out = ctx.actions.declare_file("{}{}_c.zig".format(output_prefix, ctx.label.name))
@@ -207,7 +228,7 @@ def _external_translate_c(*, ctx, zigtoolchaininfo, translatectoolchaininfo, com
     args.add("-fmodule-libs")
     if semver.gte(zigtoolchaininfo.zig_version, _TRANSLATE_C_2_MIN_ZIG_VERSION):
         args.add(zig_out, format = "-o=%s")
-        args.add(zig_toolchain_lib_dir_path(zigtoolchaininfo), format = "--zig-lib=%s")
+        args.add(zig_toolchain_lib_dir(zigtoolchaininfo), format = "--zig-lib=%s")
         args.add(ctx.toolchains["//zig/target:toolchain_type"].zigtargetinfo.target, format = "--target=%s")
         args.add("--")
         if zigtoolchaininfo.zig_lib.file != None:
@@ -222,6 +243,7 @@ def _external_translate_c(*, ctx, zigtoolchaininfo, translatectoolchaininfo, com
         "-D__building_module(x)=0",
     ])
 
+    command_line = []
     if cc_toolchain:
         c_compile_variables = cc_common.create_compile_variables(
             feature_configuration = cc_feature_configuration,
@@ -258,18 +280,7 @@ def _external_translate_c(*, ctx, zigtoolchaininfo, translatectoolchaininfo, com
                 ) + "%s",
             )
 
-    args.add_all(compilation_context.defines, format_each = "-D%s")
-    args.add("-I.")
-    args.add_all(compilation_context.includes, format_each = "-I%s")
-
-    # Note, Zig does not support `-iquote` as of Zig 0.12.0
-    # args.add_all(compilation_context.quote_includes, format_each = "-iquote%s")
-    args.add_all(compilation_context.quote_includes, format_each = "-I%s")
-    args.add_all(compilation_context.system_includes, before_each = "-isystem")
-
-    # Added in Bazel 7, see https://github.com/bazelbuild/bazel/commit/a6ef0b341a8ffe8ab27e5ace79d8eaae158c422b
-    args.add_all(getattr(compilation_context, "external_includes", []), before_each = "-isystem")
-    args.add_all(compilation_context.framework_includes, format_each = "-F%s")
+    _add_cdeps_args(args, compilation_context, zig_out)
 
     args.add_all(copts)
 
@@ -297,7 +308,7 @@ def _external_translate_c(*, ctx, zigtoolchaininfo, translatectoolchaininfo, com
         arguments = [args],
         mnemonic = "ZigTranslateC",
         progress_message = "zig translate-c %{label}",
-        execution_requirements = {tag: "" for tag in ctx.attr.tags},
+        execution_requirements = _execution_requirements(ctx, compilation_context, copts, cc_toolchain, command_line),
         tools = [translatectoolchaininfo.files_to_run],
         **actions_run_extra_kwargs
     )

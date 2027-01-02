@@ -1,4 +1,5 @@
 load("@bazel_skylib//rules:diff_test.bzl", "diff_test")
+load("@bazel_skylib//rules:write_file.bzl", "write_file")
 load("@rules_cc//cc:defs.bzl", "cc_library")
 load("@rules_zig//zig:defs.bzl", "zig_binary", "zig_c_library", "zig_configure_test", "zig_library")
 
@@ -24,10 +25,19 @@ cc_library(
     hdrs = ["private.h"],
 )
 
+write_file(
+    name = "generated_h",
+    out = "generated/value.h",
+    content = ["#define GENERATED_VALUE 37"],
+)
+
 cc_library(
     name = "global_c",
     srcs = ["global.c"],
-    hdrs = ["global.h"],
+    hdrs = [
+        "global.h",
+        ":generated_h",
+    ],
     deps = [":private_h"],
 )
 

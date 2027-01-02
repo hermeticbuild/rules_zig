@@ -24,6 +24,13 @@ def _builtin_translate_c_action_test_impl(ctx):
     env = analysistest.begin(ctx)
 
     action = assert_find_action(env, "ZigTranslateC")
+
+    # Bazel maps the output operand, but cannot rewrite a shell redirection.
+    asserts.true(
+        env,
+        any([arg.endswith("/c_module_c.zig") and ">" not in arg for arg in action.argv]),
+        "expected a separate translate-c output argument",
+    )
     asserts.true(
         env,
         _contains_exact(action.argv, "translate-c"),
@@ -41,6 +48,10 @@ _builtin_translate_c_action_test = analysistest.make(_builtin_translate_c_action
 
 def _external_translate_c_action_test_impl(ctx):
     env = analysistest.begin(ctx)
+
+    for writer in analysistest.target_actions(env):
+        if writer.mnemonic == "FileWrite" and "#include" in writer.content:
+            asserts.false(env, "bazel-out/" in writer.content, "umbrella includes must survive path mapping")
 
     action = assert_find_action(env, "ZigTranslateC")
     asserts.false(

@@ -126,6 +126,10 @@ requires `use_cc_common_link` without `csrcs` or `copts`. C dependencies
 are supported when generated headers and include paths share the object's
 output root and defines contain no configured output paths.
 
+Built-in and standalone `ZigTranslateC` actions can share results under the
+same header and include path constraints. Translation keeps configured paths
+when the C toolchain flags or expanded `copts` reference Bazel outputs.
+
 Use `tags = ["no-path-mapping"]` on a build target if custom flags or tools
 depend on the original configured paths.
 
