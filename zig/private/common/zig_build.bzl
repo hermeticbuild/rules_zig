@@ -738,6 +738,7 @@ def zig_build_impl(ctx, *, kind):
             canonical_name = "c",
             zigtoolchaininfo = zigtoolchaininfo,
             global_args = translate_c_args,
+            settings_args = settings.args,
             cc_infos = [root_module.cc_info],
             translatectoolchaininfo = translatectoolchaininfo,
         )
