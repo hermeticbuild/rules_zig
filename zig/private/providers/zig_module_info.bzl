@@ -19,6 +19,7 @@ FIELDS = {
     "canonical_name": "string, The canonical name may differ from the import name via remapping.",
     "module_context": "struct, per module compilation context required when depending on the module.",
     "cc_info": "CcInfo or None, Merged CcInfo from all transitive dependencies.",
+    "supports_path_mapping": "bool, Whether this module and all of its dependencies support mapped paths.",
     "transitive_module_contexts": "depset of struct, All compilation context required by direct and transitive dependencies.",
     "transitive_inputs": "depset of File, All dependencies required when depending on the module, including transitive dependencies.",
 }
@@ -74,11 +75,19 @@ def zig_module_info(*, name, canonical_name, main, srcs = [], extra_srcs = [], d
 
     module_context = _zig_module_context(name, canonical_name, main, deps, cdeps, direct_compilation_context, zigopts, import_names)
 
+    # C include paths and location-expanded flags can contain configured paths
+    # that Bazel cannot remap. Check each module once, when it is constructed.
+    supports_path_mapping = (
+        not cdeps and
+        not any(["bazel-out/" in opt for opt in zigopts]) and
+        all([dep.supports_path_mapping for dep in deps])
+    )
     module = ZigModuleInfo(
         name = name,
         canonical_name = canonical_name,
         module_context = module_context,
         cc_info = cc_info,
+        supports_path_mapping = supports_path_mapping,
         transitive_module_contexts = depset(direct = [dep.module_context for dep in deps], transitive = [dep.transitive_module_contexts for dep in deps], order = "postorder"),
         transitive_inputs = depset(direct = [main] + srcs + extra_srcs, transitive = [dep.transitive_inputs for dep in deps] + cc_headers, order = "preorder"),
     )

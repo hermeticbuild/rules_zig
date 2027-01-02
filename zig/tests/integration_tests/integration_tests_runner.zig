@@ -18,6 +18,26 @@ test "zig_binary prints Hello World!" {
     try std.testing.expectEqualStrings("Hello World!\n", result.stdout);
 }
 
+test "one-shot Zig objects, compiler runtime and SDK validation support path mapping" {
+    const ctx = try BitContext.init();
+    defer ctx.deinit();
+
+    const result = try ctx.exec_bazel(.{
+        .argv = &.{
+            "aquery",
+            "--@rules_zig//zig/settings:use_cc_common_link",
+            "--experimental_output_paths=strip",
+            "--noinclude_commandline",
+            "--noinclude_artifacts",
+            "mnemonic('Zig(BuildObj|CompilerRuntime|VersionValidation)', deps(//:binary))",
+        },
+    });
+    defer result.deinit();
+
+    try std.testing.expect(result.success);
+    try std.testing.expectEqual(3, std.mem.count(u8, result.stdout, "supports-path-mapping"));
+}
+
 test "succeeding zig_test passes" {
     const ctx = try BitContext.init();
     defer ctx.deinit();

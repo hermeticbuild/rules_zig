@@ -14,6 +14,10 @@ ZIG_EXEC_GROUPS = {
 def zig_exec_group_toolchain(ctx):
     return ctx.exec_groups[ZIG_EXEC_GROUP].toolchains[ZIG_TOOLCHAIN_TYPE].zigtoolchaininfo
 
+def zig_path_mapping_requirements(ctx):
+    """Allow a target to opt out when a custom option needs configured paths."""
+    return {} if "no-path-mapping" in ctx.attr.tags else {"supports-path-mapping": ""}
+
 def zig_exec_group_action_kwargs():
     return {
         "exec_group": ZIG_EXEC_GROUP,

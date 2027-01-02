@@ -24,6 +24,7 @@ load(
     "translate_c_exec_group_toolchain",
     "zig_exec_group_action_kwargs",
     "zig_exec_group_toolchain",
+    "zig_path_mapping_requirements",
 )
 load(
     "//zig/private/common:filetypes.bzl",
@@ -308,7 +309,7 @@ def _common_zig_args(*, zigtoolchaininfo, settings, zigtargetinfo, args):
         args = args,
     )
 
-def _compile(ctx, *, compilation_name, zigtoolchaininfo, command, compiler_args, incremental = False, worker = None, **kwargs):
+def _compile(ctx, *, compilation_name, zigtoolchaininfo, command, compiler_args, supports_path_mapping, incremental = False, worker = None, **kwargs):
     """Register a compilation through the selected execution adapter."""
     executable = zig_toolchain_executable(zigtoolchaininfo)
     startup = ctx.actions.args()
@@ -344,6 +345,8 @@ def _compile(ctx, *, compilation_name, zigtoolchaininfo, command, compiler_args,
             kwargs["execution_requirements"]["no-remote-cache"] = "1"
         else:
             kwargs["mnemonic"] = "ZigWorkerCompile"
+    elif supports_path_mapping:
+        kwargs["execution_requirements"] = kwargs["execution_requirements"] | zig_path_mapping_requirements(ctx)
     ctx.actions.run(
         executable = executable,
         arguments = [command, startup, compiler_args],
@@ -785,6 +788,16 @@ def zig_build_impl(ctx, *, kind):
         # TODO[CK]: Remove once we bump to 0.17.0.
         args.add("-fno-stack-protector")
 
+    # Workers, bitcode generation and direct linking have their own path handling.
+    map_common_paths = not any(["bazel-out/" in opt for opt in settings.args])
+    map_object_paths = (
+        map_common_paths and
+        worker == None and
+        mnemonic == "ZigBuildObj" and
+        root_module.supports_path_mapping and
+        not ctx.attr.csrcs and
+        not ctx.attr.copts
+    )
     zig_module_specifications(
         root_module = root_module,
         args = args,
@@ -854,6 +867,7 @@ def zig_build_impl(ctx, *, kind):
         outputs = compile_outputs,
         inputs = inputs,
         mnemonic = mnemonic,
+        supports_path_mapping = map_object_paths,
         progress_message = "zig {} %{{label}}".format("build-lib -dynamic" if output_kind == "shared_library" else command),
         **zig_build_kwargs
     )
@@ -946,6 +960,7 @@ def zig_build_impl(ctx, *, kind):
                 outputs = [runtime_output],
                 inputs = runtime_inputs,
                 mnemonic = "ZigCompilerRuntime",
+                supports_path_mapping = map_common_paths and not cc_codegen,
                 progress_message = "zig build-obj compiler-rt for %{label}",
                 **zig_build_kwargs
             )
