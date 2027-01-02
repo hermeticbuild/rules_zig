@@ -126,6 +126,11 @@ requires `use_cc_common_link` without `csrcs` or `copts`. C dependencies
 are supported when generated headers and include paths share the object's
 output root and defines contain no configured output paths.
 
+Stripped, single-output `ZigBuildExe` tools can also share results when
+linked directly by Zig. They can use the SDK's libc and libc++ helpers.
+External native inputs, C headers or sources, custom linker options or
+scripts, and the experimental Zig linker keep their configured paths.
+
 Built-in and standalone `ZigTranslateC` actions can share results under the
 same header and include path constraints. Translation keeps configured paths
 when the C toolchain flags, expanded `copts` or built-in Zig options reference

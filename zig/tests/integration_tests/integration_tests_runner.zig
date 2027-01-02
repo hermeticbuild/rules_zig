@@ -38,6 +38,30 @@ test "one-shot Zig objects, compiler runtime and SDK validation support path map
     try std.testing.expectEqual(3, std.mem.count(u8, result.stdout, "supports-path-mapping"));
 }
 
+test "direct Zig tools support path mapping when stripped" {
+    const ctx = try BitContext.init();
+    defer ctx.deinit();
+
+    inline for (.{ "always", "never" }, .{ 2, 0 }) |strip, expected| {
+        const result = try ctx.exec_bazel(.{
+            .argv = &.{
+                "aquery",
+                "--@rules_zig//zig/settings:use_cc_common_link=false",
+                "--strip=" ++ strip,
+                "--experimental_output_paths=strip",
+                "--noinclude_commandline",
+                "--noinclude_artifacts",
+                "mnemonic('ZigBuildExe', set(//:binary //:tool_with_libc))",
+            },
+        });
+        defer result.deinit();
+
+        try std.testing.expect(result.success);
+        try std.testing.expectEqual(2, std.mem.count(u8, result.stdout, "Mnemonic: ZigBuildExe"));
+        try std.testing.expectEqual(expected, std.mem.count(u8, result.stdout, "supports-path-mapping"));
+    }
+}
+
 test "succeeding zig_test passes" {
     const ctx = try BitContext.init();
     defer ctx.deinit();
