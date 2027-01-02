@@ -1,6 +1,7 @@
 """Implementation of the zig_toolchain rule."""
 
 load("//zig/private/common:escape_label.bzl", "escape_label")
+load("//zig/private/common:exec_groups.bzl", "zig_path_mapping_requirements")
 load(
     "//zig/private/providers:zig_toolchain_info.bzl",
     "zig_file_toolchain_info",
@@ -155,6 +156,7 @@ def _validate_zig_version(ctx, *, zig_exe, tools, zig_version):
             'printf \'\' > "$3"',
         ]),
         mnemonic = "ZigVersionValidation",
+        execution_requirements = zig_path_mapping_requirements(ctx),
         progress_message = "validate Zig SDK version for toolchain %{label}",
     )
     return output

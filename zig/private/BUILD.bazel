@@ -111,6 +111,7 @@ bzl_library(
     visibility = ["//zig:__subpackages__"],
     deps = [
         "//zig/private/common:escape_label",
+        "//zig/private/common:exec_groups",
         "//zig/private/providers:zig_toolchain_info",
     ],
 )
