@@ -46,6 +46,22 @@ def _builtin_translate_c_action_test_impl(ctx):
 
 _builtin_translate_c_action_test = analysistest.make(_builtin_translate_c_action_test_impl)
 
+def _configured_zigopt_test_impl(ctx):
+    env = analysistest.begin(ctx)
+    action = assert_find_action(env, "ZigTranslateC")
+    asserts.true(env, "-Ibazel-out/custom/bin" in action.argv)
+    for output in action.outputs.to_list():
+        asserts.true(env, output.path in action.argv, "configured Zig options require configured translate-c paths")
+    return analysistest.end(env)
+
+_configured_zigopt_test = analysistest.make(
+    _configured_zigopt_test_impl,
+    config_settings = {
+        "//command_line_option:experimental_output_paths": "strip",
+        canonical_label("@//zig/settings:zigopt"): ["-Ibazel-out/custom/bin"],
+    },
+)
+
 def _external_translate_c_action_test_impl(ctx):
     env = analysistest.begin(ctx)
 
@@ -156,6 +172,11 @@ def translate_c_action_test_suite(name):
         partial.make(
             _external_translate_c_copts_test,
             target_under_test = "//zig/tests/translate-c-action:c_module_copts",
+            size = "small",
+        ),
+        partial.make(
+            _configured_zigopt_test,
+            target_under_test = "//zig/tests/translate-c-modules:auto_c",
             size = "small",
         ),
     )

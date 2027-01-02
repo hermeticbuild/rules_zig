@@ -131,7 +131,7 @@ def _execution_requirements(ctx, compilation_context, copts, cc_toolchain, comma
 def _is_local_config_apple_cc(cc_toolchain):
     return cc_toolchain and "local_config_apple_cc" in cc_toolchain.compiler_executable
 
-def _builtin_translate_c(*, ctx, zigtoolchaininfo, global_args, compilation_context, copts, copts_inputs, output_prefix):
+def _builtin_translate_c(*, ctx, zigtoolchaininfo, global_args, settings_args, compilation_context, copts, copts_inputs, output_prefix):
     inputs = list(copts_inputs)
     transitive_inputs = [compilation_context.headers]
 
@@ -172,7 +172,7 @@ def _builtin_translate_c(*, ctx, zigtoolchaininfo, global_args, compilation_cont
         arguments = [command, global_args, args],
         mnemonic = "ZigTranslateC",
         progress_message = "zig translate-c %{label}",
-        execution_requirements = _execution_requirements(ctx, compilation_context, copts, cc_toolchain),
+        execution_requirements = _execution_requirements(ctx, compilation_context, copts, cc_toolchain, settings_args),
         env = {
             "ZIG_GLOBAL_CACHE_DIR": zigtoolchaininfo.zig_cache,
             "ZIG_LOCAL_CACHE_DIR": zigtoolchaininfo.zig_cache,
@@ -315,7 +315,7 @@ def _external_translate_c(*, ctx, zigtoolchaininfo, translatectoolchaininfo, com
 
     return zig_out, translatectoolchaininfo.runtime_modules
 
-def zig_translate_c(*, ctx, name, zigtoolchaininfo, global_args, cc_infos, copts = [], copts_inputs = [], output_prefix = "", canonical_name = None, translatectoolchaininfo = None):
+def zig_translate_c(*, ctx, name, zigtoolchaininfo, global_args, cc_infos, settings_args = [], copts = [], copts_inputs = [], output_prefix = "", canonical_name = None, translatectoolchaininfo = None):
     """Handle translate-c build action.
 
     Sets the appropriate command-line flags for the Zig compiler to expose
@@ -326,7 +326,8 @@ def zig_translate_c(*, ctx, name, zigtoolchaininfo, global_args, cc_infos, copts
       name: String, the name of the resulting Zig module.
       canonical_name: String or None, optional canonical name override for the resulting Zig module.
       zigtoolchaininfo: ZigToolchainInfo.
-      global_args: Args; mutable, Append the global Zig command-line flags to this object.
+      global_args: Global Zig arguments for built-in translation.
+      settings_args: Raw settings in global_args, checked for configured paths before mapping.
       cc_infos: List of CcInfo, The CcInfo providers for the C dependencies.
       copts: List of String, C compiler flags passed after those derived from `cc_infos`.
       copts_inputs: List of File, files that `copts` reference.
@@ -355,6 +356,7 @@ def zig_translate_c(*, ctx, name, zigtoolchaininfo, global_args, cc_infos, copts
             ctx = ctx,
             zigtoolchaininfo = zigtoolchaininfo,
             global_args = global_args,
+            settings_args = settings_args,
             compilation_context = compilation_context,
             copts = copts,
             copts_inputs = copts_inputs,
