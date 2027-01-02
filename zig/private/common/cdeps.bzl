@@ -142,12 +142,17 @@ def zig_cdeps_linker_inputs(*, linking_context, solib_parents, os, abi, prefer_p
         inputs: List; mutable, Append linker inputs to this collection.
         args: Args; mutable, Append the C linker flags to this object.
         data: List; mutable, Append data files to this collection.
+
+    Returns:
+        Whether the link consumes inputs other than Zig's SDK runtime flags.
     """
     all_libraries = []
     dynamic_libraries = []
+    has_native_inputs = False
     for link in linking_context.linker_inputs.to_list():
         # These helpers' flags were added to the Zig compile arguments.
         if link.owner not in _LIBC_HELPERS:
+            has_native_inputs = True
             if os == "linux" and abi and (abi.startswith("gnu") or abi.startswith("musl")):
                 # Zig's link CLI recognizes -lpthread as a libc request for GNU and musl ABIs.
                 args.add_all(["-lpthread" if flag == "-pthread" else flag for flag in link.user_link_flags])
@@ -199,6 +204,7 @@ def zig_cdeps_linker_inputs(*, linking_context, solib_parents, os, abi, prefer_p
         before_each = "-rpath",
         uniquify = True,
     )
+    return has_native_inputs
 
 def _lib_flags(arg):
     (file, dynamic) = arg

@@ -744,6 +744,7 @@ def zig_build_impl(ctx, *, kind):
         )
         transitive_inputs.append(c_module.transitive_inputs)
 
+    has_native_inputs = False
     if root_module.cc_info:
         args.add_all(
             root_module.cc_info.linking_context.linker_inputs,
@@ -757,7 +758,7 @@ def zig_build_impl(ctx, *, kind):
             cdeps_inputs = []
 
             # Add all cdeps linker inputs to the sandbox and zig args.
-            zig_cdeps_linker_inputs(
+            has_native_inputs = zig_cdeps_linker_inputs(
                 linking_context = root_module.cc_info.linking_context,
                 solib_parents = solib_parents,
                 os = zigtargetinfo.triple.os,
@@ -790,12 +791,23 @@ def zig_build_impl(ctx, *, kind):
         # TODO[CK]: Remove once we bump to 0.17.0.
         args.add("-fno-stack-protector")
 
-    # Workers, bitcode generation and direct linking have their own path handling.
+    # Direct tools may use Zig's bundled runtime. Native links can also carry
+    # opaque flags and runtime search paths that depend on the output layout.
+    map_executable = (
+        mnemonic == "ZigBuildExe" and
+        (settings.strip or ctx.attr.strip_debug_symbols) and
+        not auxiliary_emissions and
+        not settings.use_zig_new_linker and
+        not ctx.attr.linkopts and
+        not ctx.file.linker_script and
+        not has_native_inputs and
+        not root_module.cc_info.compilation_context.headers
+    )
     map_common_paths = not any(["bazel-out/" in opt for opt in settings.args])
-    map_object_paths = (
+    map_compile_paths = (
         map_common_paths and
         worker == None and
-        mnemonic == "ZigBuildObj" and
+        (mnemonic == "ZigBuildObj" or map_executable) and
         not ctx.attr.csrcs and
         not ctx.attr.copts and
         zig_module_supports_path_mapping(root_module, ctx.bin_dir) and
@@ -805,7 +817,7 @@ def zig_build_impl(ctx, *, kind):
         root_module = root_module,
         args = args,
         c_module = c_module,
-        output = compile_outputs[0] if map_object_paths else None,
+        output = compile_outputs[0] if map_compile_paths else None,
     )
 
     transitive_inputs.append(root_module.transitive_inputs)
@@ -871,7 +883,7 @@ def zig_build_impl(ctx, *, kind):
         outputs = compile_outputs,
         inputs = inputs,
         mnemonic = mnemonic,
-        supports_path_mapping = map_object_paths,
+        supports_path_mapping = map_compile_paths,
         progress_message = "zig {} %{{label}}".format("build-lib -dynamic" if output_kind == "shared_library" else command),
         **zig_build_kwargs
     )

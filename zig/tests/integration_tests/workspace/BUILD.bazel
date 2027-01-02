@@ -15,6 +15,12 @@ zig_binary(
     main = "main.zig",
 )
 
+zig_binary(
+    name = "tool_with_libc",
+    main = "main.zig",
+    deps = ["@rules_zig//zig/lib:libc"],
+)
+
 zig_test(
     name = "test-succeeds",
     main = "test-succeeds.zig",
